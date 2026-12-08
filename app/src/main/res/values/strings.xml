@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">The Dot</string>
+    <string name="service_label">The Dot</string>
+    <string name="service_description">Puts a small black dot over the apps you choose in The Dot. Every few swipes it grows, until the screen goes black. Leave the app and the dot is gone. The Dot only knows which app is open, when it scrolls and when your finger touches the screen. It never reads what is on your screen, never taps or types for you, and nothing leaves your phone.</string>
+</resources>

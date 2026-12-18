@@ -9,8 +9,9 @@ No timers, no limits, no nagging notifications. The dot itself is the signal to 
 ## How it works
 
 - Open a watched app and a 12dp black dot appears near the bottom-right corner.
-- It grows one step every few swipes. You choose how many in the app: **Grow every 1, 2, 4 or 8 swipes**.
-- After 12 steps the whole screen is black (12, 24, 48 or 96 swipes). Each step is bigger than the last, so it creeps at first, then takes over.
+- Every swipe makes it a little bigger, until the whole screen is black.
+- An **Intensity** slider, from Gentle to Harsh, sets how fast: about 120 swipes to black at Gentle, about 10 at Harsh. A small phone preview in settings shows the dot growing as you move it.
+- Each swipe grows it by the same proportion, so it creeps at first, then takes over.
 - Drag the dot anywhere. It leaves a grey ghost trail and bounces when you drop it (the "Drop" in Dot & Drop).
 - Leave the app and the dot resets.
 
@@ -30,6 +31,8 @@ Targets Android 16 (API 36), minimum Android 8.0 (API 26).
 
 ## Status
 
+- **v1.2:** simpler settings screen: title, status, Accessibility button, Intensity, apps. No visit counts are kept.
+- **v1.1:** Intensity slider with a live preview, in place of the 1 / 2 / 4 / 8 swipe choices.
 - **v1.0:** ready for a Google Play closed test.
 
 Designed by SibiSiddharth. Figma: Dot & Drop.

@@ -12,13 +12,11 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
-import android.view.View
 import android.view.WindowInsets
 import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 
 /**
@@ -29,7 +27,6 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var switchButton: TextView
-    private lateinit var lastVisit: TextView
 
     private val white = Color.WHITE
     private val grey = Color.parseColor("#8A8A8A")
@@ -46,17 +43,13 @@ class MainActivity : Activity() {
         column.addView(text("The Dot", 34f, white, bold = true))
         column.addView(
             text(
-                "A tiny black dot waits in the corner of the screen. Every swipe of " +
-                    "nonstop scrolling makes it grow, until it covers everything and the screen " +
-                    "goes black, so your screen time becomes something you can see.",
+                "A dot that grows as you scroll, until your screen goes black.",
                 15f, grey, topDp = 12,
             ),
         )
 
         status = text("", 16f, white, topDp = 32)
         column.addView(status)
-        lastVisit = text("", 12f, grey, topDp = 6)
-        column.addView(lastVisit)
 
         switchButton = outlinedButton("Turn on in Accessibility settings") {
             // Google Play requires this disclosure, and a clear "yes", before we send
@@ -65,29 +58,56 @@ class MainActivity : Activity() {
         }
         column.addView(switchButton)
 
-        column.addView(text("GROW EVERY", 12f, grey, topDp = 36))
-        val current = Prefs.growEvery(this)
-        val growGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        for (every in Prefs.GROW_EVERY_OPTIONS) {
-            val label = (if (every == 1) "1 swipe" else "$every swipes") +
-                "  ·  black after ${every * DotService.STEPS}"
-            growGroup.addView(
-                RadioButton(this).apply {
-                    id = View.generateViewId()
-                    text = label
-                    textSize = 16f
-                    typeface = mono
-                    setTextColor(white)
-                    buttonTintList = ColorStateList.valueOf(white)
-                    setPadding(dp(8), dp(10), 0, dp(10))
-                    isChecked = every == current
-                    setOnCheckedChangeListener { _, on ->
-                        if (on) Prefs.setGrowEvery(this@MainActivity, every)
-                    }
-                },
-            )
+        column.addView(text("INTENSITY", 12f, grey, topDp = 36))
+        val preview = PreviewView(this).apply {
+            intensity = Prefs.intensity(this@MainActivity)
+            layoutParams = LinearLayout.LayoutParams(dp(112), dp(224)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(16)
+            }
         }
-        column.addView(growGroup)
+        column.addView(preview)
+        column.addView(
+            SeekBar(this).apply {
+                max = 100
+                progress = Prefs.intensity(this@MainActivity)
+                progressTintList = ColorStateList.valueOf(white)
+                progressBackgroundTintList = ColorStateList.valueOf(grey)
+                thumbTintList = ColorStateList.valueOf(white)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(20) }
+                setOnSeekBarChangeListener(
+                    object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                            if (!fromUser) return
+                            preview.intensity = value
+                            Prefs.setIntensity(this@MainActivity, value)
+                        }
+                        override fun onStartTrackingTouch(bar: SeekBar) {}
+                        override fun onStopTrackingTouch(bar: SeekBar) {}
+                    },
+                )
+            },
+        )
+        column.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(16), dp(4), dp(16), 0)
+                addView(
+                    text("Gentle", 12f, grey).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    },
+                )
+                addView(
+                    text("Harsh", 12f, grey).apply {
+                        gravity = Gravity.END
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    },
+                )
+            },
+        )
 
         column.addView(text("WATCH THESE APPS", 12f, grey, topDp = 36))
         val targets = Prefs.targets(this)
@@ -106,27 +126,7 @@ class MainActivity : Activity() {
             )
         }
 
-        column.addView(text("HOW IT WORKS", 12f, grey, topDp = 36))
-        column.addView(
-            text(
-                "1. Open a watched app. The dot appears near the bottom-right corner.\n" +
-                    "2. Swipe, and it grows one step every few swipes (your Grow every setting). " +
-                    "Each step is bigger than the last.\n" +
-                    "3. Drag it anywhere. It still keeps growing.\n" +
-                    "4. After 12 steps the whole screen goes black.\n" +
-                    "5. Leave the app and the dot is gone.",
-                14f, white, topDp = 8,
-            ),
-        )
-
-        column.addView(
-            text(
-                "Switch greyed out in settings? Open Settings > Apps > The Dot, tap the " +
-                    "three dots in the top-right corner, choose Allow restricted settings, " +
-                    "then try again.",
-                12f, grey, topDp = 36,
-            ),
-        )
+        column.addView(text("\u00A9 2026 SibiSiddharth", 12f, grey, topDp = 48))
 
         val scroll = ScrollView(this).apply {
             setBackgroundColor(Color.parseColor("#0B0B0B"))
@@ -156,8 +156,6 @@ class MainActivity : Activity() {
         val on = isServiceOn()
         status.text = if (on) "●  The Dot is on" else "○  The Dot is off"
         switchButton.text = if (on) "Open Accessibility settings" else "Turn on in Accessibility settings"
-        val visit = Prefs.lastVisit(this)
-        lastVisit.text = if (visit == null) "Last visit: none yet" else "Last visit: $visit"
     }
 
     private fun showDisclosure() {
@@ -173,8 +171,7 @@ class MainActivity : Activity() {
                     "but not where you touched or what you touched.\n\n" +
                     "The Dot never reads what is on your screen and never taps or types for " +
                     "you. Nothing is collected or shared, and nothing leaves your phone. The " +
-                    "app has no internet access. The only thing it keeps is a count from your " +
-                    "last visit, shown on this screen.\n\n" +
+                    "app has no internet access. The only things it keeps are your settings.\n\n" +
                     "Tap Agree, then switch on The Dot on the next screen.",
             )
             .setPositiveButton("Agree") { _, _ -> openAccessibilitySettings() }

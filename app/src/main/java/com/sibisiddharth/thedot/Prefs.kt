@@ -24,36 +24,21 @@ object Prefs {
         return prefs.getStringSet(KEY_TARGETS, DEFAULT)?.toSet() ?: DEFAULT
     }
 
-    /** "Grow every" choices: the dot takes one step bigger every this many swipes. */
-    val GROW_EVERY_OPTIONS = listOf(1, 2, 4, 8)
-    private const val KEY_GROW_EVERY = "grow_every"
-    private const val DEFAULT_GROW_EVERY = 4
+    /** Intensity slider: 0 = Gentle (about 120 swipes to black), 100 = Harsh (about 10). */
+    private const val KEY_INTENSITY = "intensity"
+    const val DEFAULT_INTENSITY = 37 // about 48 swipes, like the old "every 4 swipes"
 
-    fun growEvery(context: Context): Int {
-        val value = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getInt(KEY_GROW_EVERY, DEFAULT_GROW_EVERY)
-        return if (value in GROW_EVERY_OPTIONS) value else DEFAULT_GROW_EVERY
-    }
+    fun intensity(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_INTENSITY, DEFAULT_INTENSITY)
+            .coerceIn(0, 100)
 
-    fun setGrowEvery(context: Context, swipes: Int) {
+    fun setIntensity(context: Context, value: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()
-            .putInt(KEY_GROW_EVERY, swipes)
+            .putInt(KEY_INTENSITY, value.coerceIn(0, 100))
             .apply()
     }
-
-    /** A one-line summary of the last visit to a watched app, for troubleshooting. */
-    fun saveLastVisit(context: Context, summary: String) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_LAST_VISIT, summary)
-            .apply()
-    }
-
-    fun lastVisit(context: Context): String? =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY_LAST_VISIT, null)
-
-    private const val KEY_LAST_VISIT = "last_visit"
 
     fun setTarget(context: Context, pkg: String, on: Boolean) {
         val next = targets(context).toMutableSet()

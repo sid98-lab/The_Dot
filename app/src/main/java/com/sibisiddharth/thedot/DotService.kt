@@ -31,9 +31,10 @@ import kotlin.math.sqrt
  *
  *  - Open a watched app (Instagram by default): a 12dp black dot appears near the
  *    bottom-right corner, where your Figma screen 1 puts it.
- *  - Every N swipes (the "Grow every" setting: 1, 2, 4 or 8) the dot takes one
- *    step bigger. After STEPS steps it covers the screen and everything goes black.
- *    Each step is bigger than the last, so it creeps at first, then takes over.
+ *  - Every swipe makes it a little bigger. The Intensity slider (Gentle to Harsh)
+ *    sets how many swipes it takes to cover the screen: about 120 down to 10.
+ *    Each swipe grows it by the same proportion, so it creeps at first, then
+ *    takes over.
  *  - Drag it anywhere. It leaves a grey ghost trail and bounces when you let go.
  *  - Leave the app (home, recents, another app) and everything resets.
  */
@@ -58,22 +59,18 @@ class DotService : AccessibilityService() {
     private var cy = 0f
     private var diameter = 0f        // what is drawn right now
     private var startDiameter = 0f
-    private var stepFactor = 1.5f    // how much bigger each step makes the dot
+    private var factor = 1.2f        // how much bigger each swipe makes the dot
+    private var total = 48           // swipes from the start to a black screen
     private var fullBlack = false
 
     // Swipe counting.
     private var swipes = 0
-    private var steps = 0
     private var lastSignalAt = 0L
     private var lastSwipeAt = 0L
 
     private var activePkg: String? = null
     private var growAnim: ValueAnimator? = null
     private var imePackages: Set<String> = emptySet()
-
-    // What the dot noticed in this visit. Shown in The Dot app to help find problems.
-    private var sessionScrolls = 0
-    private var sessionTouches = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -92,7 +89,6 @@ class DotService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 if (pkg in Prefs.targets(this)) {
                     if (activePkg != pkg) onAppChanged(pkg)
-                    sessionScrolls++
                     onSwipeSignal()
                 }
             }
@@ -148,7 +144,7 @@ class DotService : AccessibilityService() {
 
         // Anything else means you left the app: the dot is gone and starts over next time.
         if (activePkg != null) {
-            removeOverlay() // saves the visit summary, so it still needs activePkg
+            removeOverlay()
             activePkg = null
             resetDot()
         }
@@ -185,16 +181,15 @@ class DotService : AccessibilityService() {
         lastSwipeAt = now
 
         swipes++
-        if (swipes % Prefs.growEvery(this) == 0) step()
+        grow()
     }
 
-    /** One step bigger. The last step always covers the whole screen. */
-    private fun step() {
-        steps++
-        val target = if (steps >= STEPS) {
+    /** One swipe bigger. The last swipe always covers the whole screen. */
+    private fun grow() {
+        val target = if (swipes >= total) {
             coverDiameter() * 1.02f
         } else {
-            min(startDiameter * stepFactor.pow(steps), coverDiameter() * 1.02f)
+            min(startDiameter * factor.pow(swipes), coverDiameter() * 1.02f)
         }
         animateTo(target)
     }
@@ -238,20 +233,13 @@ class DotService : AccessibilityService() {
         diameter = startDiameter
         cx = screenW - START_RIGHT_DP * density
         cy = screenH - START_BOTTOM_DP * density
-        // Pick the step size so that STEPS steps from the start spot fill the screen.
-        val cover = coverDiameter()
-        stepFactor = if (cover > startDiameter) {
-            (cover / startDiameter).toDouble().pow(1.0 / STEPS).toFloat()
-        } else {
-            1.5f
-        }
+        // Size each swipe so the slider's number of swipes fills the screen.
+        total = Growth.swipesToBlack(Prefs.intensity(this))
+        factor = Growth.factorPerSwipe(startDiameter, coverDiameter(), total)
         fullBlack = false
         swipes = 0
-        steps = 0
         lastSignalAt = 0L
         lastSwipeAt = 0L
-        sessionScrolls = 0
-        sessionTouches = 0
         dotView?.let {
             it.fullBlack = false
             it.pulse = 1f
@@ -323,7 +311,6 @@ class DotService : AccessibilityService() {
     }
 
     private fun removeOverlay() {
-        if (dotView != null) saveStats()
         growAnim?.cancel()
         growAnim = null
         removeHandle()
@@ -391,7 +378,6 @@ class DotService : AccessibilityService() {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_OUTSIDE -> {
                     // A finger landed somewhere else on the screen: you're using the app.
-                    sessionTouches++
                     onSwipeSignal()
                 }
                 MotionEvent.ACTION_DOWN -> {
@@ -429,15 +415,6 @@ class DotService : AccessibilityService() {
         }
     }
 
-    private fun saveStats() {
-        val app = Prefs.APPS.firstOrNull { it.first == activePkg }?.second ?: (activePkg ?: "?")
-        Prefs.saveLastVisit(
-            this,
-            "$app: $swipes swipes, $steps of $STEPS steps " +
-                "($sessionScrolls scrolls, $sessionTouches touches)",
-        )
-    }
-
     private inline fun safely(block: () -> Unit): Boolean =
         try {
             block()
@@ -451,10 +428,6 @@ class DotService : AccessibilityService() {
         const val START_DP = 12f
         const val START_RIGHT_DP = 17f
         const val START_BOTTOM_DP = 64f
-
-        // Size jumps from the starting dot to a black screen. With "Grow every"
-        // set to 1, 2, 4 or 8 swipes, that's 12, 24, 48 or 96 swipes.
-        const val STEPS = 12
 
         // Timing that decides what counts as one swipe.
         const val SWIPE_GAP_MS = 350L

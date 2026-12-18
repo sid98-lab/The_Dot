@@ -1,12 +1,12 @@
-THE DOT  -  Android app (v1.0)
+THE DOT  -  Android app (v1.2)
 Designed by SibiSiddharth. Figma: Dot & Drop.
 
 WHAT IT DOES
 - Open Instagram (or another app you tick in The Dot) and a 12dp black dot appears
   near the bottom-right corner.
-- Every few swipes it takes one step bigger. You choose how many in The Dot:
-  Grow every 1, 2, 4 or 8 swipes. After 12 steps the screen is black, so that is
-  12, 24, 48 or 96 swipes. Each step is bigger than the last. No timer.
+- Every swipe makes it a little bigger. The Intensity slider in The Dot sets how fast:
+  about 120 swipes to black at Gentle, about 10 at Harsh. A small phone in settings
+  previews it. No timer.
 - Drag it anywhere. It leaves a grey ghost trail and bounces when you drop it.
 - Keep doom scrolling and it covers everything: the whole screen goes black.
 - Leave the app (home, recents, another app) and the dot is gone. Next time it starts small.
@@ -35,7 +35,7 @@ The Dot only knows which app is in front and when it scrolls. It does not read
 what is on screen (canRetrieveWindowContent is off) and has no internet access.
 
 TUNING (app/src/main/java/com/sibisiddharth/thedot/DotService.kt, near the bottom)
-- STEPS: how many size jumps from the small dot to a black screen (12).
+- GENTLE_SWIPES / HARSH_SWIPES (Growth.kt): swipes to black at each end of the slider.
 - SWIPE_GAP_MS: how long a pause separates two swipes.
 - START_DP / START_RIGHT_DP / START_BOTTOM_DP: starting size and spot.
 

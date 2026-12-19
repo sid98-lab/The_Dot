@@ -48,5 +48,4 @@ GOOGLE PLAY
 - Follow "The Dot: Play Store publishing guide" for the steps.
 
 BEFORE PUBLISHING
-- Put your support email in AboutActivity.kt (SUPPORT_EMAIL) and in store/privacy-policy.html.
 - Once the privacy policy is online, put its link in AboutActivity.kt (PRIVACY_POLICY_URL).

@@ -204,8 +204,8 @@ class AboutActivity : Activity() {
         }
 
     companion object {
-        // Change these two lines before you publish.
-        const val SUPPORT_EMAIL = "YOUR-EMAIL@example.com"
+        // Support email (shown in the app and the privacy policy) and privacy policy link.
+        const val SUPPORT_EMAIL = "sibisiddharthpnl@gmail.com"
         const val PRIVACY_POLICY_URL = "" // your privacy policy link; leave empty to hide the button
     }
 }

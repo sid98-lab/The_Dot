@@ -7,4 +7,4 @@
     android:canRetrieveWindowContent="false"
     android:description="@string/service_description"
     android:notificationTimeout="50"
-    android:settingsActivity="com.sibisiddharth.thedot.MainActivity" />
+    android:settingsActivity="com.sidlab.thedot.MainActivity" />

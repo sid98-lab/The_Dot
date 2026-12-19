@@ -1,4 +1,4 @@
-package com.sibisiddharth.thedot
+package com.sidlab.thedot
 
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator

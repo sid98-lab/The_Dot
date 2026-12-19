@@ -1,4 +1,4 @@
-package com.sibisiddharth.thedot
+package com.sidlab.thedot
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -58,7 +58,7 @@ class MainActivity : Activity() {
         }
         column.addView(switchButton)
 
-        column.addView(text("INTENSITY", 12f, grey, topDp = 36))
+        column.addView(text("FRICTION", 12f, grey, topDp = 36))
         val preview = PreviewView(this).apply {
             intensity = Prefs.intensity(this@MainActivity)
             layoutParams = LinearLayout.LayoutParams(dp(112), dp(224)).apply {
@@ -95,17 +95,18 @@ class MainActivity : Activity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(16), dp(4), dp(16), 0)
-                addView(
-                    text("Gentle", 12f, grey).apply {
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    },
-                )
-                addView(
-                    text("Harsh", 12f, grey).apply {
-                        gravity = Gravity.END
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    },
-                )
+                for ((label, align) in listOf(
+                    "Gentle" to Gravity.START,
+                    "Medium" to Gravity.CENTER_HORIZONTAL,
+                    "Firm" to Gravity.END,
+                )) {
+                    addView(
+                        text(label, 12f, grey).apply {
+                            gravity = align
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        },
+                    )
+                }
             },
         )
 
@@ -126,7 +127,12 @@ class MainActivity : Activity() {
             )
         }
 
-        column.addView(text("\u00A9 2026 SibiSiddharth", 12f, grey, topDp = 48))
+        column.addView(
+            outlinedButton("About The Dot") {
+                startActivity(Intent(this, AboutActivity::class.java))
+            }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(40) },
+        )
+        column.addView(text("Made by SidLab", 12f, grey, topDp = 24))
 
         val scroll = ScrollView(this).apply {
             setBackgroundColor(Color.parseColor("#0B0B0B"))

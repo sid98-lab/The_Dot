@@ -1,4 +1,4 @@
-package com.sibisiddharth.thedot
+package com.sidlab.thedot
 
 import android.content.Context
 import android.graphics.Canvas

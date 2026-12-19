@@ -1,11 +1,11 @@
-THE DOT  -  Android app (v1.6)
-Designed by SibiSiddharth. Figma: Dot & Drop.
+THE DOT  -  Android app (1.0.0)
+Made by SidLab. Figma: Dot & Drop.
 
 WHAT IT DOES
 - Open Instagram (or another app you tick in The Dot) and a 12dp black dot appears
   near the bottom-right corner.
-- Every few swipes it jumps bigger; after 12 jumps the screen is black. The Intensity
-  slider in The Dot sets how many swipes each jump takes, in steps of 4: every 32, 28,
+- Every few swipes it jumps bigger; after 12 jumps the screen is black. The Friction
+  slider in The Dot (Gentle / Medium / Firm) sets how many swipes each jump takes, in steps of 4: every 32, 28,
   24, 20, 16, 12, 8 or 4 (new users start at every 16). A small phone in settings previews it. No timer.
 - Drag it anywhere. It leaves a grey ghost trail and bounces when you drop it.
 - Keep doom scrolling and it covers everything: the whole screen goes black, and a
@@ -36,13 +36,17 @@ PRIVACY
 The Dot only knows which app is in front and when it scrolls. It does not read
 what is on screen (canRetrieveWindowContent is off) and has no internet access.
 
-TUNING (app/src/main/java/com/sibisiddharth/thedot/DotService.kt, near the bottom)
+TUNING (app/src/main/java/com/sidlab/thedot/DotService.kt, near the bottom)
 - GENTLE_EVERY / HARSH_EVERY / STEP_SIZE / STEPS (Growth.kt): slider ends, gap between stops, and jumps to black.
 - SWIPE_GAP_MS: how long a pause separates two swipes.
 - START_DP / START_RIGHT_DP / START_BOTTOM_DP: starting size and spot.
 
-GOOGLE PLAY (v1.0)
+GOOGLE PLAY
 - Targets Android 16 (API 36), as Google Play requires for new apps.
 - Shows a disclosure screen (Agree / No thanks) before Accessibility settings.
 - The store folder has the privacy policy page, the 512 px icon and the feature graphic.
 - Follow "The Dot: Play Store publishing guide" for the steps.
+
+BEFORE PUBLISHING
+- Put your support email in AboutActivity.kt (SUPPORT_EMAIL) and in store/privacy-policy.html.
+- Once the privacy policy is online, put its link in AboutActivity.kt (PRIVACY_POLICY_URL).

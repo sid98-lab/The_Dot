@@ -17,6 +17,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".AboutActivity"
+            android:exported="false" />
+
         <!-- Watches which app is open and when it scrolls, and draws the dot on top. -->
         <service
             android:name=".DotService"

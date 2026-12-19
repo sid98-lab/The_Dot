@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.sibisiddharth.thedot"
+    namespace = "com.sidlab.thedot"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.sibisiddharth.thedot"
+        applicationId = "com.sidlab.thedot"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.6"
+        versionCode = 1
+        versionName = "1.0.0"
     }
 
     buildTypes {

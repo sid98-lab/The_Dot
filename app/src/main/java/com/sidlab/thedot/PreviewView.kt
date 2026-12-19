@@ -1,4 +1,4 @@
-package com.sibisiddharth.thedot
+package com.sidlab.thedot
 
 import android.animation.ValueAnimator
 import android.content.Context

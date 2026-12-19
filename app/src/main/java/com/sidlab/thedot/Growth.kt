@@ -1,4 +1,4 @@
-package com.sibisiddharth.thedot
+package com.sidlab.thedot
 
 /**
  * Turns the Intensity slider into how often the dot grows. Shared by the real dot

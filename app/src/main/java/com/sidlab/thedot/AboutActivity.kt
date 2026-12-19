@@ -56,7 +56,8 @@ class AboutActivity : Activity() {
                     "when it scrolls, and to draw the dot on top. It also notices when your finger " +
                     "touches the screen outside the dot, but not where or what you touched.\n\n" +
                     "It never reads what is on your screen and never taps or types for you. It has no " +
-                    "internet access, so nothing is collected, shared or sent anywhere. It keeps only " +
+                    "internet access, no ads, no analytics and no third-party code, so nothing is " +
+                    "collected, shared or sent anywhere. It keeps only " +
                     "your two settings: which apps it watches and the friction level. Uninstall the " +
                     "app and they are gone.",
                 14f, white, topDp = 8,

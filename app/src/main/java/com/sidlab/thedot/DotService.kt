@@ -3,10 +3,15 @@ package com.sidlab.thedot
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.Gravity
@@ -41,6 +46,13 @@ import kotlin.math.sqrt
  *    RESET_AWAY_MS and it's exactly as before (still black, if it was). Only a
  *    real break, away from the app for RESET_AWAY_MS or more, starts it fresh.
  *    So brushing the gesture bar or peeking at another app doesn't reset it.
+ *  - Once it covers the screen, the chosen Ending decides what happens: Soft,
+ *    Harsh or Cooldown (see Ending.kt).
+ *
+ * Safety first: when in doubt, the dot hides. Anything that isn't the watched app
+ * (home screen, lock screen, notification shade, another app) hides it, and so
+ * does turning the screen off. It comes back when the watched app does, or on the
+ * next scroll in it. Nobody can get stuck behind a black screen.
  */
 class DotService : AccessibilityService() {
 
@@ -59,6 +71,8 @@ class DotService : AccessibilityService() {
     private var screenW = 0
     private var screenH = 0
     private var offsetX = 0 // navigation bar on the left (some phones in landscape)
+    private var realW = 0   // the whole display, navigation bar included (Harsh ending)
+    private var realH = 0
     private var density = 1f
 
     // Dot state, in screen pixels.
@@ -82,6 +96,31 @@ class DotService : AccessibilityService() {
     private var growAnim: ValueAnimator? = null
     private var imePackages: Set<String> = emptySet()
 
+    // Ending state.
+    private var blackEnding = Ending.SOFT // the ending in force for the current black screen
+    private var cooldownUntil = 0L        // Cooldown ending: black until this time (elapsedRealtime)
+    private val ticker = Handler(Looper.getMainLooper())
+    private val countdown = object : Runnable {
+        override fun run() {
+            if (cooldownUntil == 0L) return
+            val left = cooldownUntil - SystemClock.elapsedRealtime()
+            if (left <= 0L) {
+                endCooldown()
+                return
+            }
+            dotView?.note = Ending.note(Ending.COOLDOWN, secondsLeft())
+            ticker.postDelayed(this, 250L)
+        }
+    }
+
+    // Screen off (power button, timeout): hide straight away, like leaving the app.
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) leave()
+        }
+    }
+    private var receiverOn = false
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -89,13 +128,22 @@ class DotService : AccessibilityService() {
         refreshImePackages()
         measureScreen()
         resetDot()
+        if (!receiverOn) {
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenOff, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(screenOff, filter)
+            }
+            receiverOn = true
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
         val pkg = e.packageName?.toString() ?: return
         when (e.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onAppChanged(pkg)
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onAppChanged(pkg, e.className?.toString())
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 if (pkg in Prefs.targets(this)) {
                     if (activePkg != pkg) onAppChanged(pkg)
@@ -108,13 +156,22 @@ class DotService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
-        removeOverlay()
+        shutDown()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
-        removeOverlay()
+        shutDown()
         super.onDestroy()
+    }
+
+    private fun shutDown() {
+        removeOverlay()
+        ticker.removeCallbacks(countdown)
+        if (receiverOn) {
+            safely { unregisterReceiver(screenOff) }
+            receiverOn = false
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -127,52 +184,53 @@ class DotService : AccessibilityService() {
         if (oldW == screenW && oldH == screenH && oldX == offsetX) return
         cx = cx.coerceIn(0f, screenW.toFloat())
         cy = cy.coerceIn(0f, screenH.toFloat())
-        val v = dotView
-        val p = dotParams
-        if (v != null && p != null) {
-            p.x = offsetX
-            p.width = screenW
-            p.height = screenH
-            safely { wm.updateViewLayout(v, p) }
-        }
+        applyDotWindowSize()
         syncView()
     }
 
     // ---------------------------------------------------------------- apps
 
-    private fun onAppChanged(pkg: String) {
+    private fun onAppChanged(pkg: String, className: String? = null) {
         if (pkg in Prefs.targets(this)) {
             if (activePkg != pkg) {
-                // A different watched app, or a real break since last time: start small.
-                // Otherwise you're back from a quick exit: carry on where you left off.
                 val now = SystemClock.elapsedRealtime()
-                val fresh = pkg != lastTargetPkg || now - leftAt >= RESET_AWAY_MS
                 removeOverlay()
-                if (fresh) resetDot() else restoreDot()
+                when {
+                    // Cooldown ending still running: every watched app opens to black.
+                    cooldownUntil > now -> {
+                        if (pkg != lastTargetPkg) resetDot()
+                        showBlack(Ending.COOLDOWN)
+                    }
+                    // A different watched app, or a real break since last time: start small.
+                    pkg != lastTargetPkg || now - leftAt >= RESET_AWAY_MS -> resetDot()
+                    // Back from a quick exit: carry on where you left off.
+                    else -> restoreDot()
+                }
                 activePkg = pkg
                 lastTargetPkg = pkg
             }
             addOverlay()
             return
         }
-        // Keyboard, notification shade and our own windows don't count as leaving.
-        if (isPassThrough(pkg)) return
+        // The keyboard opens over the app while you type: that's not leaving.
+        if (pkg in imePackages) return
+        refreshImePackages()
+        if (pkg in imePackages) return
+        // Our own overlay windows report themselves too. Only our real screens
+        // (settings, About) count as leaving the watched app.
+        if (pkg == packageName && className?.endsWith("Activity") != true) return
 
-        // Anything else means you left the app: hide the dot, but keep its size and
-        // note the time. The reset happens only if you stay away long enough.
-        if (activePkg != null) {
-            removeOverlay()
-            activePkg = null
-            leftAt = SystemClock.elapsedRealtime()
-        }
+        // Anything else (home screen, lock screen, notification shade, a system
+        // pop-up, another app) hides the dot. When in doubt, hide.
+        leave()
     }
 
-    private fun isPassThrough(pkg: String): Boolean {
-        if (pkg == packageName) return true
-        if (pkg in PASS_THROUGH) return true
-        if (pkg in imePackages) return true
-        refreshImePackages()
-        return pkg in imePackages
+    /** Hide the dot and note the time. It keeps its size for a quick return. */
+    private fun leave() {
+        if (activePkg == null) return
+        removeOverlay()
+        activePkg = null
+        leftAt = SystemClock.elapsedRealtime()
     }
 
     private fun refreshImePackages() {
@@ -238,11 +296,50 @@ class DotService : AccessibilityService() {
     }
 
     private fun goBlack() {
-        fullBlack = true
-        dotView?.fullBlack = true
-        // Nothing left to drag. Touches go through, so home and back still work.
-        removeHandle()
+        val ending = Prefs.ending(this)
+        if (ending == Ending.COOLDOWN) {
+            cooldownUntil = SystemClock.elapsedRealtime() + Prefs.cooldownSeconds(this) * 1000L
+            ticker.removeCallbacks(countdown)
+            ticker.post(countdown)
+        }
+        showBlack(ending)
     }
+
+    /** Puts up the black screen for an ending. Touches go through, so home and back work. */
+    private fun showBlack(ending: Int) {
+        blackEnding = ending
+        fullBlack = true
+        diameter = coverDiameter() * 1.02f
+        dotView?.let {
+            it.note = currentNote()
+            it.fullBlack = true
+        }
+        removeHandle() // nothing left to drag
+        applyDotWindowSize()
+        syncView()
+    }
+
+    /** The Cooldown ending's time is up: the dot starts small again, right where you are. */
+    private fun endCooldown() {
+        cooldownUntil = 0L
+        ticker.removeCallbacks(countdown)
+        resetDot()
+        if (dotView != null) {
+            applyDotWindowSize()
+            addHandle()
+        } else {
+            lastTargetPkg = null // next visit starts fresh
+        }
+    }
+
+    private fun secondsLeft(): Int {
+        val left = cooldownUntil - SystemClock.elapsedRealtime()
+        return ((left + 999L) / 1000L).toInt().coerceAtLeast(0)
+    }
+
+    private fun currentNote(): String =
+        if (blackEnding == Ending.COOLDOWN) Ending.note(Ending.COOLDOWN, secondsLeft())
+        else Ending.note(blackEnding)
 
     private fun resetDot() {
         growAnim?.cancel()
@@ -326,9 +423,30 @@ class DotService : AccessibilityService() {
         if (!safely { wm.addView(v, p) }) return
         dotView = v
         dotParams = p
+        v.note = currentNote()
         v.fullBlack = fullBlack
+        applyDotWindowSize()
         syncView()
         if (!fullBlack) addHandle()
+    }
+
+    /**
+     * The drawing layer leaves the navigation bar uncovered, except on the Harsh
+     * ending's black screen, which covers the whole display.
+     */
+    private fun applyDotWindowSize() {
+        val v = dotView ?: return
+        val p = dotParams ?: return
+        if (fullBlack && blackEnding == Ending.HARSH) {
+            p.x = 0
+            p.width = realW
+            p.height = realH
+        } else {
+            p.x = offsetX
+            p.width = screenW
+            p.height = screenH
+        }
+        safely { wm.updateViewLayout(v, p) }
     }
 
     private fun addHandle() {
@@ -392,14 +510,21 @@ class DotService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val metrics = wm.maximumWindowMetrics
             val nav = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+            realW = metrics.bounds.width()
+            realH = metrics.bounds.height()
             offsetX = nav.left
             screenW = metrics.bounds.width() - nav.left - nav.right
             screenH = metrics.bounds.height() - nav.bottom
         } else {
             // Older Android: the app area is the screen without the navigation bar.
             val app = DisplayMetrics()
+            val real = DisplayMetrics()
             @Suppress("DEPRECATION")
             wm.defaultDisplay.getMetrics(app)
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealMetrics(real)
+            realW = real.widthPixels
+            realH = real.heightPixels
             offsetX = 0
             screenW = app.widthPixels
             screenH = app.heightPixels
@@ -483,11 +608,5 @@ class DotService : AccessibilityService() {
         // How long you must stay out of the app before the dot starts fresh.
         const val RESET_AWAY_MS = 30_000L
 
-        // System windows that pop up over an app without you leaving it.
-        val PASS_THROUGH = setOf(
-            "android",
-            "com.android.systemui",
-            "com.samsung.android.app.cocktailbarservice", // Samsung Edge panel
-        )
     }
 }

@@ -30,6 +30,11 @@ class DotView(context: Context) : View(context) {
     var pulse = 1f
         set(value) { field = value; invalidate() }
 
+    /** The calm message on the black screen. The note can have several lines. */
+    var title: String = Ending.TITLE
+    var note: String = Ending.note(Ending.SOFT)
+        set(value) { field = value; invalidate() }
+
     var fullBlack = false
         set(value) {
             if (value && !field) blackAt = SystemClock.uptimeMillis()
@@ -121,14 +126,14 @@ class DotView(context: Context) : View(context) {
         notePaint.alpha = (alpha * 255).toInt()
         val x = width / 2f
         val y = height / 2f
-        canvas.drawText(MESSAGE_TITLE, x, y - sp(6f), titlePaint)
-        canvas.drawText(MESSAGE_NOTE, x, y + sp(18f), notePaint)
+        canvas.drawText(title, x, y - sp(6f), titlePaint)
+        note.split('\n').forEachIndexed { i, line ->
+            canvas.drawText(line, x, y + sp(18f) + i * sp(20f), notePaint)
+        }
         if (alpha < 1f) postInvalidateOnAnimation()
     }
 
     companion object {
-        const val MESSAGE_TITLE = "Your phone is fine."
-        const val MESSAGE_NOTE = "Close the app and take a short break."
         const val MESSAGE_DELAY_MS = 500L
         const val MESSAGE_FADE_MS = 400L
         const val GHOST_LIFE_MS = 450L

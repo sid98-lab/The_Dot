@@ -1,0 +1,49 @@
+package com.sidlab.thedot
+
+/**
+ * What happens once the dot has covered the screen. Three versions to compare
+ * (an A/B/C test), chosen in settings:
+ *
+ *  SOFT      Black everywhere except the navigation bar. Leave the app for a short
+ *            break (DotService.RESET_AWAY_MS) and the dot starts fresh.
+ *  HARSH     Black over everything, navigation bar included. Gestures and the power
+ *            button still work underneath. Same short-break rule as Soft.
+ *  COOLDOWN  Black except the navigation bar, and it stays black for a time you
+ *            pick, counted from the moment it went black, even if you reopen the app.
+ *
+ * In every version the dot hides the moment you leave the app, lock the phone or
+ * pull down the notification shade, so nobody is ever stuck behind a black screen.
+ */
+object Ending {
+    const val SOFT = 0
+    const val HARSH = 1
+    const val COOLDOWN = 2
+    const val DEFAULT = SOFT
+
+    val NAMES = listOf("Soft", "Harsh", "Cooldown")
+
+    val DESCRIPTIONS = listOf(
+        "The screen goes black, but the navigation buttons stay. Close the app and take a short break to start fresh.",
+        "Everything goes black, buttons too. Lock the phone or go home to get out, then take a short break.",
+        "The screen goes black and stays black for the time you pick, even if you reopen the app.",
+    )
+
+    /** Cooldown lengths in seconds, with their labels. */
+    val COOLDOWN_SECONDS = listOf(30, 60, 120, 180, 300)
+    val COOLDOWN_LABELS = listOf("30s", "1m", "2m", "3m", "5m")
+    const val DEFAULT_COOLDOWN_SECONDS = 30
+
+    const val TITLE = "Your phone is fine."
+
+    /** The second line(s) under TITLE on the black screen. */
+    fun note(ending: Int, secondsLeft: Int = 0): String = when (ending) {
+        HARSH -> "Lock your phone or go home,\nthen come back later."
+        COOLDOWN -> "The dot clears in ${clock(secondsLeft)}."
+        else -> "Close the app and take a short break."
+    }
+
+    fun clock(seconds: Int): String {
+        val s = seconds.coerceAtLeast(0)
+        return "%d:%02d".format(s / 60, s % 60)
+    }
+}

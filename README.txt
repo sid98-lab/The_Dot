@@ -9,7 +9,9 @@ WHAT IT DOES
   24, 20, 16, 12, 8 or 4 (new users start at every 16). A small phone in settings previews it. No timer.
 - Drag it anywhere. It leaves a grey ghost trail and bounces when you drop it.
 - Keep doom scrolling and it covers everything: the whole screen goes black, and a
-  small message fades in: "Your phone is fine. Close the app and take a short break."
+  small message fades in: "Your phone is fine. ..." The Ending setting picks the version:
+  Soft (navigation buttons stay), Harsh (everything black) or Cooldown (black for a set time).
+  Going home, locking the phone or pulling down notifications always hides the dot.
   The navigation bar (Back / Home buttons or the gesture bar) is never covered.
 - Leave the app and the dot hides. Come back within 30 seconds and it's exactly as before;
   stay away 30 seconds or more and it starts small again.

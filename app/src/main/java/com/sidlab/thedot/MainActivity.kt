@@ -12,9 +12,12 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.WindowInsets
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -110,6 +113,42 @@ class MainActivity : Activity() {
             },
         )
 
+        // Ending: what happens once the dot covers the screen (an A/B/C test).
+        column.addView(text("ENDING", 12f, grey, topDp = 36))
+        val endingNote = text("", 13f, grey, topDp = 4)
+        val cooldownRow = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            val current = Prefs.cooldownSeconds(this@MainActivity)
+            Ending.COOLDOWN_SECONDS.forEachIndexed { i, seconds ->
+                addView(
+                    radio(Ending.COOLDOWN_LABELS[i], seconds == current) {
+                        Prefs.setCooldownSeconds(this@MainActivity, seconds)
+                    },
+                )
+            }
+        }
+        fun showEnding(ending: Int) {
+            endingNote.text = Ending.DESCRIPTIONS[ending]
+            cooldownRow.visibility = if (ending == Ending.COOLDOWN) View.VISIBLE else View.GONE
+        }
+        val endingNow = Prefs.ending(this)
+        column.addView(
+            RadioGroup(this).apply {
+                orientation = RadioGroup.VERTICAL
+                Ending.NAMES.forEachIndexed { ending, name ->
+                    addView(
+                        radio(name, ending == endingNow) {
+                            Prefs.setEnding(this@MainActivity, ending)
+                            showEnding(ending)
+                        },
+                    )
+                }
+            },
+        )
+        column.addView(endingNote)
+        column.addView(cooldownRow)
+        showEnding(endingNow)
+
         column.addView(text("WATCH THESE APPS", 12f, grey, topDp = 36))
         val targets = Prefs.targets(this)
         for ((pkg, label) in Prefs.APPS) {
@@ -202,6 +241,20 @@ class MainActivity : Activity() {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** A white radio button; onPick runs when it becomes selected. */
+    private fun radio(label: String, checked: Boolean, onPick: () -> Unit): RadioButton =
+        RadioButton(this).apply {
+            id = View.generateViewId()
+            text = label
+            textSize = 15f
+            typeface = mono
+            setTextColor(white)
+            buttonTintList = ColorStateList.valueOf(white)
+            setPadding(dp(6), dp(8), dp(12), dp(8))
+            isChecked = checked
+            setOnCheckedChangeListener { _, on -> if (on) onPick() }
+        }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 

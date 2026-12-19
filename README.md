@@ -14,7 +14,11 @@ No timers, no limits, no nagging notifications. The dot itself is the signal to 
 - Each jump is bigger than the last, so it creeps at first, then takes over.
 - Drag the dot anywhere. It leaves a grey ghost trail and bounces when you drop it (the "Drop" in Dot & Drop).
 - Leaving the app hides the dot, but a quick peek or a brush of the gesture bar doesn't reset it. Only about 30 seconds away from the app starts it fresh.
-- The black screen covers everything except the navigation buttons, with a calm message: "Your phone is fine. Close the app and take a short break."
+- Once it covers the screen, the **Ending** setting decides what happens (an A/B/C test):
+  - **Soft:** black everywhere except the navigation buttons. "Your phone is fine. Close the app and take a short break."
+  - **Harsh:** black over everything, navigation bar included. Gestures and the power button still work.
+  - **Cooldown:** black, with a countdown you choose (30s, 1, 2, 3 or 5 minutes), even if you reopen the app.
+- Safety: going home, locking the phone or pulling down notifications hides the dot instantly, so nobody gets stuck.
 
 ## Privacy
 

@@ -43,9 +43,12 @@ class AboutActivity : Activity() {
                 "Open an app you chose, and a small black dot appears near the bottom corner.\n\n" +
                     "Every few swipes it grows. Friction sets how many: Gentle waits longer, " +
                     "Firm grows sooner.\n\n" +
-                    "Keep scrolling and it covers the screen. Leaving the app hides it, but a quick " +
-                    "peek doesn't reset it: only a short break, about 30 seconds away, starts it " +
-                    "fresh.\n\n" +
+                    "Keep scrolling and it covers the screen. What happens then is your Ending: " +
+                    "Soft keeps the navigation buttons visible, Harsh covers them too, and Cooldown " +
+                    "keeps the screen black for a time you pick.\n\n" +
+                    "Going home, locking your phone or pulling down notifications hides the dot " +
+                    "straight away, so you're never stuck. A quick peek doesn't reset it: only a " +
+                    "short break, about 30 seconds away, starts it fresh.\n\n" +
                     "You can drag the dot anywhere. No timers, no limits, no notifications.",
                 14f, white, topDp = 8,
             ),

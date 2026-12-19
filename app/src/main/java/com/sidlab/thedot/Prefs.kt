@@ -39,6 +39,34 @@ object Prefs {
             .apply()
     }
 
+    /** Which ending to use once the dot covers the screen (see Ending). */
+    private const val KEY_ENDING = "ending"
+    private const val KEY_COOLDOWN = "cooldown_seconds"
+
+    fun ending(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_ENDING, Ending.DEFAULT)
+            .takeIf { it in Ending.SOFT..Ending.COOLDOWN } ?: Ending.DEFAULT
+
+    fun setEnding(context: Context, ending: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_ENDING, ending)
+            .apply()
+    }
+
+    fun cooldownSeconds(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_COOLDOWN, Ending.DEFAULT_COOLDOWN_SECONDS)
+            .takeIf { it in Ending.COOLDOWN_SECONDS } ?: Ending.DEFAULT_COOLDOWN_SECONDS
+
+    fun setCooldownSeconds(context: Context, seconds: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_COOLDOWN, seconds)
+            .apply()
+    }
+
     fun setTarget(context: Context, pkg: String, on: Boolean) {
         val next = targets(context).toMutableSet()
         if (on) next.add(pkg) else next.remove(pkg)

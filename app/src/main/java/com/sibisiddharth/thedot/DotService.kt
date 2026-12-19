@@ -12,6 +12,7 @@ import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.animation.OvershootInterpolator
@@ -31,10 +32,10 @@ import kotlin.math.sqrt
  *
  *  - Open a watched app (Instagram by default): a 12dp black dot appears near the
  *    bottom-right corner, where your Figma screen 1 puts it.
- *  - Every swipe makes it a little bigger. The Intensity slider (Gentle to Harsh)
- *    sets how many swipes it takes to cover the screen: about 120 down to 10.
- *    Each swipe grows it by the same proportion, so it creeps at first, then
- *    takes over.
+ *  - Every few swipes it jumps bigger. The Intensity slider (Gentle to Harsh)
+ *    sets how many: every 32, 28, 24 ... down to 4 swipes. After Growth.STEPS jumps it
+ *    covers the screen. Each jump is bigger than the last, so it creeps at first,
+ *    then takes over.
  *  - Drag it anywhere. It leaves a grey ghost trail and bounces when you let go.
  *  - Leave the app (home, recents, another app) and everything resets.
  */
@@ -50,8 +51,11 @@ class DotService : AccessibilityService() {
     private var handle: View? = null
     private var handleParams: WindowManager.LayoutParams? = null
 
+    // The area the dot may cover: the whole screen except the navigation bar, so
+    // Back / Home / Recents buttons (or the gesture bar) always stay visible.
     private var screenW = 0
     private var screenH = 0
+    private var offsetX = 0 // navigation bar on the left (some phones in landscape)
     private var density = 1f
 
     // Dot state, in screen pixels.
@@ -59,12 +63,13 @@ class DotService : AccessibilityService() {
     private var cy = 0f
     private var diameter = 0f        // what is drawn right now
     private var startDiameter = 0f
-    private var factor = 1.2f        // how much bigger each swipe makes the dot
-    private var total = 48           // swipes from the start to a black screen
+    private var factor = 1.5f        // how much bigger each jump makes the dot
+    private var perStep = 16         // swipes per jump, from the Intensity slider
     private var fullBlack = false
 
     // Swipe counting.
     private var swipes = 0
+    private var steps = 0
     private var lastSignalAt = 0L
     private var lastSwipeAt = 0L
 
@@ -112,13 +117,15 @@ class DotService : AccessibilityService() {
         if (!::wm.isInitialized) return
         val oldW = screenW
         val oldH = screenH
+        val oldX = offsetX
         measureScreen()
-        if (oldW == screenW && oldH == screenH) return
+        if (oldW == screenW && oldH == screenH && oldX == offsetX) return
         cx = cx.coerceIn(0f, screenW.toFloat())
         cy = cy.coerceIn(0f, screenH.toFloat())
         val v = dotView
         val p = dotParams
         if (v != null && p != null) {
+            p.x = offsetX
             p.width = screenW
             p.height = screenH
             safely { wm.updateViewLayout(v, p) }
@@ -181,15 +188,16 @@ class DotService : AccessibilityService() {
         lastSwipeAt = now
 
         swipes++
-        grow()
+        if (swipes % perStep == 0) step()
     }
 
-    /** One swipe bigger. The last swipe always covers the whole screen. */
-    private fun grow() {
-        val target = if (swipes >= total) {
+    /** One jump bigger. The last jump always covers the whole screen. */
+    private fun step() {
+        steps++
+        val target = if (steps >= Growth.STEPS) {
             coverDiameter() * 1.02f
         } else {
-            min(startDiameter * factor.pow(swipes), coverDiameter() * 1.02f)
+            min(startDiameter * factor.pow(steps), coverDiameter() * 1.02f)
         }
         animateTo(target)
     }
@@ -233,11 +241,12 @@ class DotService : AccessibilityService() {
         diameter = startDiameter
         cx = screenW - START_RIGHT_DP * density
         cy = screenH - START_BOTTOM_DP * density
-        // Size each swipe so the slider's number of swipes fills the screen.
-        total = Growth.swipesToBlack(Prefs.intensity(this))
-        factor = Growth.factorPerSwipe(startDiameter, coverDiameter(), total)
+        // The slider sets swipes per jump; the jump size is set so STEPS jumps fill the screen.
+        perStep = Growth.swipesPerStep(Prefs.intensity(this))
+        factor = Growth.factorPerStep(startDiameter, coverDiameter())
         fullBlack = false
         swipes = 0
+        steps = 0
         lastSignalAt = 0L
         lastSwipeAt = 0L
         dotView?.let {
@@ -285,6 +294,7 @@ class DotService : AccessibilityService() {
         measureScreen()
         val v = DotView(this)
         val p = overlayParams(screenW, screenH, touchable = false)
+        p.x = offsetX
         if (!safely { wm.addView(v, p) }) return
         dotView = v
         dotParams = p
@@ -343,7 +353,7 @@ class DotService : AccessibilityService() {
         val top = max(0f, cy - half)
         val right = min(screenW.toFloat(), cx + half)
         val bottom = min(screenH.toFloat(), cy + half)
-        p.x = left.toInt()
+        p.x = offsetX + left.toInt()
         p.y = top.toInt()
         p.width = max(1, (right - left).toInt())
         p.height = max(1, (bottom - top).toInt())
@@ -352,15 +362,19 @@ class DotService : AccessibilityService() {
 
     private fun measureScreen() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bounds = wm.maximumWindowMetrics.bounds
-            screenW = bounds.width()
-            screenH = bounds.height()
+            val metrics = wm.maximumWindowMetrics
+            val nav = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+            offsetX = nav.left
+            screenW = metrics.bounds.width() - nav.left - nav.right
+            screenH = metrics.bounds.height() - nav.bottom
         } else {
-            val dm = DisplayMetrics()
+            // Older Android: the app area is the screen without the navigation bar.
+            val app = DisplayMetrics()
             @Suppress("DEPRECATION")
-            wm.defaultDisplay.getRealMetrics(dm)
-            screenW = dm.widthPixels
-            screenH = dm.heightPixels
+            wm.defaultDisplay.getMetrics(app)
+            offsetX = 0
+            screenW = app.widthPixels
+            screenH = app.heightPixels
         }
     }
 
@@ -427,7 +441,7 @@ class DotService : AccessibilityService() {
         // Where and how big the dot starts (from your Figma screen 1).
         const val START_DP = 12f
         const val START_RIGHT_DP = 17f
-        const val START_BOTTOM_DP = 64f
+        const val START_BOTTOM_DP = 40f // above the navigation bar, beside the app's own tab bar
 
         // Timing that decides what counts as one swipe.
         const val SWIPE_GAP_MS = 350L

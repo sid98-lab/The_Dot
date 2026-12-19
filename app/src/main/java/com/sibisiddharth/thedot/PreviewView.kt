@@ -14,15 +14,17 @@ import android.view.animation.OvershootInterpolator
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * A small phone in the settings screen that plays the dot growing at the chosen
- * intensity: one pretend swipe every SWIPE_MS, until the screen goes black,
- * then it starts again. Gentle takes a while; Harsh is over in a blink.
+ * intensity. Pretend swipes come every SWIPE_MS, and the dot jumps every
+ * "swipes per jump" of them, so Gentle jumps slowly and Harsh jumps fast. After the
+ * last jump the screen goes black, holds, then it starts again.
  */
 class PreviewView(context: Context) : View(context) {
 
-    var intensity: Int = 50
+    var intensity: Int = Growth.DEFAULT_STOP
         set(value) {
             field = value
             restart()
@@ -46,9 +48,9 @@ class PreviewView(context: Context) : View(context) {
     private var cy = 0f
     private var startDiameter = 0f
     private var diameter = 0f
-    private var factor = 1.2f
-    private var total = 1
-    private var swipes = 0
+    private var factor = 1.5f
+    private var perStep = 16
+    private var steps = 0
     private var black = false
 
     private val ticker = Handler(Looper.getMainLooper())
@@ -93,12 +95,12 @@ class PreviewView(context: Context) : View(context) {
         cy = screen.bottom - DotService.START_BOTTOM_DP * scale
         startDiameter = max(DotService.START_DP * scale, 3f * density) // keep it visible
         diameter = startDiameter
-        total = Growth.swipesToBlack(intensity)
-        factor = Growth.factorPerSwipe(startDiameter, cover(), total)
-        swipes = 0
+        perStep = Growth.swipesPerStep(intensity)
+        factor = Growth.factorPerStep(startDiameter, cover())
+        steps = 0
         black = false
         invalidate()
-        ticker.postDelayed(tick, FIRST_SWIPE_MS)
+        ticker.postDelayed(tick, jumpMs())
     }
 
     private fun cover(): Float {
@@ -107,12 +109,19 @@ class PreviewView(context: Context) : View(context) {
         return 2f * hypot(farX, farY)
     }
 
+    /** Time between jumps: the swipes one jump takes, at the pretend swipe speed. */
+    private fun jumpMs(): Long = perStep * SWIPE_MS
+
     private fun swipe() {
-        swipes++
-        val target = if (swipes >= total) cover() * 1.02f else min(diameter * factor, cover() * 1.02f)
+        steps++
+        val target = if (steps >= Growth.STEPS) {
+            cover() * 1.02f
+        } else {
+            min(startDiameter * factor.pow(steps), cover() * 1.02f)
+        }
         anim?.cancel()
         anim = ValueAnimator.ofFloat(diameter, target).apply {
-            duration = min(SWIPE_MS - 20, 220L)
+            duration = min(jumpMs() - 20, 260L)
             interpolator = OvershootInterpolator(1.4f)
             addUpdateListener { a ->
                 diameter = a.animatedValue as Float
@@ -120,11 +129,11 @@ class PreviewView(context: Context) : View(context) {
             }
             start()
         }
-        if (swipes >= total) {
+        if (steps >= Growth.STEPS) {
             black = true
             ticker.postDelayed(again, HOLD_BLACK_MS)
         } else {
-            ticker.postDelayed(tick, SWIPE_MS)
+            ticker.postDelayed(tick, jumpMs())
         }
     }
 
@@ -140,8 +149,7 @@ class PreviewView(context: Context) : View(context) {
 
     companion object {
         private const val PHONE_W_DP = 393f
-        private const val SWIPE_MS = 140L
-        private const val FIRST_SWIPE_MS = 400L
+        private const val SWIPE_MS = 40L // one pretend swipe; Gentle ~15 s to black, Harsh ~2 s
         private const val HOLD_BLACK_MS = 900L
     }
 }

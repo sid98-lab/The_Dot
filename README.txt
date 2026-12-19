@@ -1,14 +1,16 @@
-THE DOT  -  Android app (v1.2)
+THE DOT  -  Android app (v1.6)
 Designed by SibiSiddharth. Figma: Dot & Drop.
 
 WHAT IT DOES
 - Open Instagram (or another app you tick in The Dot) and a 12dp black dot appears
   near the bottom-right corner.
-- Every swipe makes it a little bigger. The Intensity slider in The Dot sets how fast:
-  about 120 swipes to black at Gentle, about 10 at Harsh. A small phone in settings
-  previews it. No timer.
+- Every few swipes it jumps bigger; after 12 jumps the screen is black. The Intensity
+  slider in The Dot sets how many swipes each jump takes, in steps of 4: every 32, 28,
+  24, 20, 16, 12, 8 or 4 (new users start at every 16). A small phone in settings previews it. No timer.
 - Drag it anywhere. It leaves a grey ghost trail and bounces when you drop it.
-- Keep doom scrolling and it covers everything: the whole screen goes black.
+- Keep doom scrolling and it covers everything: the whole screen goes black, and a
+  small message fades in: "Your phone is fine. Close the app to clear the screen."
+  The navigation bar (Back / Home buttons or the gesture bar) is never covered.
 - Leave the app (home, recents, another app) and the dot is gone. Next time it starts small.
 
 RUN IT ON YOUR PHONE
@@ -35,7 +37,7 @@ The Dot only knows which app is in front and when it scrolls. It does not read
 what is on screen (canRetrieveWindowContent is off) and has no internet access.
 
 TUNING (app/src/main/java/com/sibisiddharth/thedot/DotService.kt, near the bottom)
-- GENTLE_SWIPES / HARSH_SWIPES (Growth.kt): swipes to black at each end of the slider.
+- GENTLE_EVERY / HARSH_EVERY / STEP_SIZE / STEPS (Growth.kt): slider ends, gap between stops, and jumps to black.
 - SWIPE_GAP_MS: how long a pause separates two swipes.
 - START_DP / START_RIGHT_DP / START_BOTTOM_DP: starting size and spot.
 

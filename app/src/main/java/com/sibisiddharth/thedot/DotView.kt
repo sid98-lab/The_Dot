@@ -4,14 +4,17 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.View
 
 /**
  * A full-screen, see-through layer that draws:
  *  - the dot itself,
  *  - the grey ghost trail left behind while you drag it (your screen 3),
- *  - the whole screen in black once the dot has taken over (your screen 4).
+ *  - the whole screen in black once the dot has taken over (your screen 4), with a
+ *    calm two-line message so nobody thinks their phone is broken.
  *
  * This layer never catches touches. Dragging is handled by a small invisible
  * "handle" window that sits on the dot (see DotService).
@@ -28,7 +31,29 @@ class DotView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
 
     var fullBlack = false
-        set(value) { field = value; invalidate() }
+        set(value) {
+            if (value && !field) blackAt = SystemClock.uptimeMillis()
+            field = value
+            invalidate()
+        }
+
+    private var blackAt = 0L
+
+    private fun sp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
+
+    private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        textSize = sp(16f)
+    }
+    private val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#8A8A8A")
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.MONOSPACE
+        textSize = sp(13f)
+    }
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK
@@ -58,6 +83,7 @@ class DotView(context: Context) : View(context) {
         super.onDraw(canvas)
         if (fullBlack) {
             canvas.drawColor(Color.BLACK)
+            drawCalmMessage(canvas)
             return
         }
 
@@ -83,7 +109,28 @@ class DotView(context: Context) : View(context) {
         if (ghosts.isNotEmpty()) postInvalidateOnAnimation()
     }
 
+    /** Fades in after a short pause, so the black still lands before the reassurance. */
+    private fun drawCalmMessage(canvas: Canvas) {
+        val age = SystemClock.uptimeMillis() - blackAt - MESSAGE_DELAY_MS
+        if (age < 0) {
+            postInvalidateOnAnimation()
+            return
+        }
+        val alpha = (age.toFloat() / MESSAGE_FADE_MS).coerceIn(0f, 1f)
+        titlePaint.alpha = (alpha * 255).toInt()
+        notePaint.alpha = (alpha * 255).toInt()
+        val x = width / 2f
+        val y = height / 2f
+        canvas.drawText(MESSAGE_TITLE, x, y - sp(6f), titlePaint)
+        canvas.drawText(MESSAGE_NOTE, x, y + sp(18f), notePaint)
+        if (alpha < 1f) postInvalidateOnAnimation()
+    }
+
     companion object {
+        const val MESSAGE_TITLE = "Your phone is fine."
+        const val MESSAGE_NOTE = "Close the app to clear the screen."
+        const val MESSAGE_DELAY_MS = 500L
+        const val MESSAGE_FADE_MS = 400L
         const val GHOST_LIFE_MS = 450L
         const val GHOST_MAX_ALPHA = 0.45f
     }

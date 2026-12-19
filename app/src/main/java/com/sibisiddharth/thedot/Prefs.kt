@@ -24,19 +24,18 @@ object Prefs {
         return prefs.getStringSet(KEY_TARGETS, DEFAULT)?.toSet() ?: DEFAULT
     }
 
-    /** Intensity slider: 0 = Gentle (about 120 swipes to black), 100 = Harsh (about 10). */
-    private const val KEY_INTENSITY = "intensity"
-    const val DEFAULT_INTENSITY = 37 // about 48 swipes, like the old "every 4 swipes"
+    /** Intensity slider stop: 0 = Gentle (grow every 32 swipes) ... 7 = Harsh (every 4). */
+    private const val KEY_INTENSITY = "intensity_stop" // new scale, so old saved values don't carry over
 
     fun intensity(context: Context): Int =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getInt(KEY_INTENSITY, DEFAULT_INTENSITY)
-            .coerceIn(0, 100)
+            .getInt(KEY_INTENSITY, Growth.DEFAULT_STOP)
+            .coerceIn(0, Growth.MAX_STOP)
 
-    fun setIntensity(context: Context, value: Int) {
+    fun setIntensity(context: Context, stop: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()
-            .putInt(KEY_INTENSITY, value.coerceIn(0, 100))
+            .putInt(KEY_INTENSITY, stop.coerceIn(0, Growth.MAX_STOP))
             .apply()
     }
 

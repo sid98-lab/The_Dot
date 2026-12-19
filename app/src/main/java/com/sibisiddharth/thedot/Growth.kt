@@ -1,32 +1,33 @@
 package com.sibisiddharth.thedot
 
-import kotlin.math.pow
-import kotlin.math.roundToInt
-
 /**
- * Turns the Intensity slider (0 = Gentle, 100 = Harsh) into how many swipes it
- * takes for the dot to black out the screen. Shared by the real dot and the
- * preview in settings, so both always agree.
+ * Turns the Intensity slider into how often the dot grows. Shared by the real dot
+ * and the preview in settings, so both always agree.
+ *
+ * The dot takes STEPS jumps from its starting size to a black screen. The slider
+ * has 8 stops, in steps of 4 swipes per jump:
+ *
+ *   stop:          0   1   2   3   4   5   6   7
+ *   every N:      32  28  24  20  16  12   8   4
+ *   black after: 384 336 288 240 192 144  96  48 swipes
+ *
+ * Stop 0 is Gentle (left), stop 7 is Harsh (right). New users start at stop 4 (16).
  */
 object Growth {
-    const val GENTLE_SWIPES = 120 // slider all the way left
-    const val HARSH_SWIPES = 10   // slider all the way right
+    const val STEPS = 12
+    const val GENTLE_EVERY = 32
+    const val HARSH_EVERY = 4
+    const val STEP_SIZE = 4
+    const val MAX_STOP = (GENTLE_EVERY - HARSH_EVERY) / STEP_SIZE // 7, so 8 stops
+    const val DEFAULT_STOP = 4 // every 16 swipes
 
-    /**
-     * Curved, not straight: each step of the slider changes the swipe count by the
-     * same proportion, so the slider feels even from end to end.
-     */
-    fun swipesToBlack(intensity: Int): Int {
-        val t = intensity.coerceIn(0, 100) / 100.0
-        val swipes = GENTLE_SWIPES * (HARSH_SWIPES.toDouble() / GENTLE_SWIPES).pow(t)
-        return swipes.roundToInt().coerceIn(HARSH_SWIPES, GENTLE_SWIPES)
-    }
+    fun swipesPerStep(stop: Int): Int = GENTLE_EVERY - STEP_SIZE * stop.coerceIn(0, MAX_STOP)
 
-    /** How much bigger each swipe makes the dot, so `total` swipes go from start to cover. */
-    fun factorPerSwipe(startDiameter: Float, coverDiameter: Float, total: Int): Float =
-        if (coverDiameter > startDiameter && total > 0) {
-            (coverDiameter / startDiameter).toDouble().pow(1.0 / total).toFloat()
+    /** How much bigger each jump makes the dot, so STEPS jumps go from start to cover. */
+    fun factorPerStep(startDiameter: Float, coverDiameter: Float): Float =
+        if (coverDiameter > startDiameter) {
+            Math.pow((coverDiameter / startDiameter).toDouble(), 1.0 / STEPS).toFloat()
         } else {
-            1.2f
+            1.5f
         }
 }

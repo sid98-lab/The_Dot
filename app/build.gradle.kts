@@ -11,8 +11,8 @@ android {
         applicationId = "com.sibisiddharth.thedot"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.2"
+        versionCode = 16
+        versionName = "1.6"
     }
 
     buildTypes {

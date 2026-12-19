@@ -69,7 +69,7 @@ class MainActivity : Activity() {
         column.addView(preview)
         column.addView(
             SeekBar(this).apply {
-                max = 100
+                max = Growth.MAX_STOP // 8 stops: every 32, 28, 24, 20, 16, 12, 8, 4 swipes
                 progress = Prefs.intensity(this@MainActivity)
                 progressTintList = ColorStateList.valueOf(white)
                 progressBackgroundTintList = ColorStateList.valueOf(grey)

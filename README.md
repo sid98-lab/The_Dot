@@ -2,18 +2,19 @@
 
 ![The Dot](store/feature-graphic-1024x500.png)
 
-A tiny black dot waits in the corner of the screen. Every few swipes it grows, until it covers everything and the screen goes black, so doom scrolling becomes something you can see. Leave the app and it's gone.
+A tiny black dot waits in the corner of the screen. Every few swipes it grows, until it covers everything and the screen goes black, so doom scrolling becomes something you can see. Take a short break from the app and it starts fresh.
 
 No timers, no limits, no nagging notifications. The dot itself is the signal to close the app.
 
 ## How it works
 
 - Open a watched app and a 12dp black dot appears near the bottom-right corner.
-- Every few swipes it jumps bigger. After 12 jumps the whole screen is black, with a calm message: "Your phone is fine. Close the app to clear the screen."
+- Every few swipes it jumps bigger. After 12 jumps the whole screen is black, with a calm message.
 - A **Friction** slider (Gentle, Medium, Firm) sets how many swipes each jump takes. It snaps in steps of 4: every 32, 28, 24, 20, 16, 12, 8 or 4 swipes (black after 384 down to 48). New users start at every 16. A small phone preview in settings shows the dot growing as you move the slider.
 - Each jump is bigger than the last, so it creeps at first, then takes over.
 - Drag the dot anywhere. It leaves a grey ghost trail and bounces when you drop it (the "Drop" in Dot & Drop).
-- Leave the app and the dot resets.
+- Leaving the app hides the dot, but a quick peek or a brush of the gesture bar doesn't reset it. Only about 30 seconds away from the app starts it fresh.
+- The black screen covers everything except the navigation buttons, with a calm message: "Your phone is fine. Close the app and take a short break."
 
 ## Privacy
 

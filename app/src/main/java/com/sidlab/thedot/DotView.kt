@@ -128,7 +128,7 @@ class DotView(context: Context) : View(context) {
 
     companion object {
         const val MESSAGE_TITLE = "Your phone is fine."
-        const val MESSAGE_NOTE = "Close the app to clear the screen."
+        const val MESSAGE_NOTE = "Close the app and take a short break."
         const val MESSAGE_DELAY_MS = 500L
         const val MESSAGE_FADE_MS = 400L
         const val GHOST_LIFE_MS = 450L

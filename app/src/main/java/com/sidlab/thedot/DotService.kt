@@ -37,7 +37,10 @@ import kotlin.math.sqrt
  *    covers the screen. Each jump is bigger than the last, so it creeps at first,
  *    then takes over.
  *  - Drag it anywhere. It leaves a grey ghost trail and bounces when you let go.
- *  - Leave the app (home, recents, another app) and everything resets.
+ *  - Leave the app and the dot hides, but remembers its size. Come back within
+ *    RESET_AWAY_MS and it's exactly as before (still black, if it was). Only a
+ *    real break, away from the app for RESET_AWAY_MS or more, starts it fresh.
+ *    So brushing the gesture bar or peeking at another app doesn't reset it.
  */
 class DotService : AccessibilityService() {
 
@@ -74,6 +77,8 @@ class DotService : AccessibilityService() {
     private var lastSwipeAt = 0L
 
     private var activePkg: String? = null
+    private var lastTargetPkg: String? = null // the watched app the dot state belongs to
+    private var leftAt = 0L                   // when you last left it (elapsedRealtime)
     private var growAnim: ValueAnimator? = null
     private var imePackages: Set<String> = emptySet()
 
@@ -138,10 +143,14 @@ class DotService : AccessibilityService() {
     private fun onAppChanged(pkg: String) {
         if (pkg in Prefs.targets(this)) {
             if (activePkg != pkg) {
-                // Coming in fresh (or switching between two watched apps): start small.
+                // A different watched app, or a real break since last time: start small.
+                // Otherwise you're back from a quick exit: carry on where you left off.
+                val now = SystemClock.elapsedRealtime()
+                val fresh = pkg != lastTargetPkg || now - leftAt >= RESET_AWAY_MS
                 removeOverlay()
-                resetDot()
+                if (fresh) resetDot() else restoreDot()
                 activePkg = pkg
+                lastTargetPkg = pkg
             }
             addOverlay()
             return
@@ -149,11 +158,12 @@ class DotService : AccessibilityService() {
         // Keyboard, notification shade and our own windows don't count as leaving.
         if (isPassThrough(pkg)) return
 
-        // Anything else means you left the app: the dot is gone and starts over next time.
+        // Anything else means you left the app: hide the dot, but keep its size and
+        // note the time. The reset happens only if you stay away long enough.
         if (activePkg != null) {
             removeOverlay()
             activePkg = null
-            resetDot()
+            leftAt = SystemClock.elapsedRealtime()
         }
     }
 
@@ -257,6 +267,18 @@ class DotService : AccessibilityService() {
         syncView()
     }
 
+    /** Back from a quick exit: same spot, same size, same black screen if it was black. */
+    private fun restoreDot() {
+        growAnim?.cancel()
+        growAnim = null
+        diameter = when {
+            fullBlack || steps >= Growth.STEPS -> coverDiameter() * 1.02f
+            steps == 0 -> startDiameter
+            else -> min(startDiameter * factor.pow(steps), coverDiameter() * 1.02f)
+        }
+        syncView()
+    }
+
     // ---------------------------------------------------------------- windows
 
     private fun overlayParams(width: Int, height: Int, touchable: Boolean): WindowManager.LayoutParams {
@@ -282,7 +304,13 @@ class DotService : AccessibilityService() {
             gravity = Gravity.TOP or Gravity.START
             x = 0
             y = 0
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // Reach all the way to the top edge: over the status bar and around the
+            // camera cutout. (The navigation bar is left out by the window's size.)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
@@ -451,6 +479,9 @@ class DotService : AccessibilityService() {
         const val DROP_ANIM_MS = 260L
         const val GHOST_EVERY_MS = 35L
         const val HANDLE_MIN_HALF_DP = 24f
+
+        // How long you must stay out of the app before the dot starts fresh.
+        const val RESET_AWAY_MS = 30_000L
 
         // System windows that pop up over an app without you leaving it.
         val PASS_THROUGH = setOf(

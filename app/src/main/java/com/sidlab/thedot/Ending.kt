@@ -33,13 +33,19 @@ object Ending {
     val COOLDOWN_LABELS = listOf("30s", "1m", "2m", "3m", "5m")
     const val DEFAULT_COOLDOWN_SECONDS = 30
 
+    // Black-screen copy: reassure, say what happened, say exactly what to do.
     const val TITLE = "Your phone is fine."
+    private const val CAUSE = "The dot filled the screen."
 
-    /** The second line(s) under TITLE on the black screen. */
-    fun note(ending: Int, secondsLeft: Int = 0): String = when (ending) {
-        HARSH -> "Lock your phone or go home,\nthen come back later."
-        COOLDOWN -> "The dot clears in ${clock(secondsLeft)}."
-        else -> "Close the app and take a short break."
+    /** The lines under TITLE on the black screen. */
+    fun note(ending: Int, secondsLeft: Int = 0): String {
+        val away = (DotService.RESET_AWAY_MS / 1000L).toInt()
+        val action = when (ending) {
+            HARSH -> "Lock it or go home for $away seconds."
+            COOLDOWN -> "Back to normal in ${clock(secondsLeft)}."
+            else -> "Close the app for $away seconds to reset."
+        }
+        return "$CAUSE\n$action"
     }
 
     fun clock(seconds: Int): String {

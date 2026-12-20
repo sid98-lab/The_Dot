@@ -30,6 +30,12 @@ RUN IT ON YOUR PHONE
 7. Open Instagram and scroll.
 
 IF SOMETHING GOES WRONG
+- Xiaomi / Redmi / POCO (and some Oppo, Vivo, Realme): these phones stop background
+  services. Settings > Apps > The Dot: turn on Autostart, set Battery saver to
+  "No restrictions", and lock The Dot in recent apps. After every install from
+  Android Studio, switch The Dot off and on again in Accessibility settings.
+- "Service is malfunctioning" / "Not working" in Accessibility settings: switch The Dot
+  off and on again. The Dot's own screen also says when this has happened.
 - Switch is greyed out: Settings > Apps > The Dot > three dots (top right) >
   Allow restricted settings. Then try again.
 - Build errors in Android Studio: copy the red error text and send it to Claude.

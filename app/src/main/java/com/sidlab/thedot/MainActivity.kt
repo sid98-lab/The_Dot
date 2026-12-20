@@ -1,5 +1,6 @@
 package com.sidlab.thedot
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
@@ -14,6 +15,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.view.accessibility.AccessibilityManager
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -199,7 +201,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         val on = isServiceOn()
-        status.text = if (on) "●  The Dot is on" else "○  The Dot is off"
+        status.text = when {
+            !on -> "○  The Dot is off"
+            isServiceRunning() -> "●  The Dot is on"
+            // Switched on, but Android (or a battery saver) has stopped it.
+            else -> "▲  The Dot has stopped. Switch it off and on again in Accessibility settings."
+        }
         switchButton.text = if (on) "Open Accessibility settings" else "Turn on in Accessibility settings"
     }
 
@@ -229,6 +236,20 @@ class MainActivity : Activity() {
             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+    }
+
+    /**
+     * Switched on in settings is not the same as running: some phones stop the
+     * service (after an update, or to save battery) while the switch still says on.
+     * Android only lists services it is actually running here.
+     */
+    private fun isServiceRunning(): Boolean {
+        val am = getSystemService(AccessibilityManager::class.java) ?: return false
+        return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any {
+            it.resolveInfo?.serviceInfo?.let { info ->
+                info.packageName == packageName && info.name == DotService::class.java.name
+            } == true
+        }
     }
 
     private fun isServiceOn(): Boolean {

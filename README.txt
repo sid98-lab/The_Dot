@@ -10,7 +10,8 @@ WHAT IT DOES
 - Drag it anywhere. It leaves a grey ghost trail and bounces when you drop it.
 - Keep doom scrolling and it covers everything: the whole screen goes black, and a
   small message fades in: "Your phone is fine. The dot filled the screen." plus what to do. The Ending setting picks the version:
-  Soft (navigation buttons stay), Harsh (everything black) or Cooldown (black for a set time).
+  Soft (navigation buttons stay), Harsh (covers the navigation bar too; press the power
+  button and unlock to start fresh) or Cooldown (black for a set time).
   Going home, locking the phone or pulling down notifications always hides the dot.
   The navigation bar (Back / Home buttons or the gesture bar) is never covered.
 - Leave the app and the dot hides. Come back within 30 seconds and it's exactly as before;

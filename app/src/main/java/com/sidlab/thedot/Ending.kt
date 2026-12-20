@@ -6,8 +6,10 @@ package com.sidlab.thedot
  *
  *  SOFT      Black everywhere except the navigation bar. Leave the app for a short
  *            break (DotService.RESET_AWAY_MS) and the dot starts fresh.
- *  HARSH     Black over everything, navigation bar included. Gestures and the power
- *            button still work underneath. Same short-break rule as Soft.
+ *  HARSH     The dot draws over everything from the start, navigation bar included.
+ *            The way out is the power button: lock, unlock, and the dot starts
+ *            fresh. (The hidden buttons and gestures still work underneath, as a
+ *            safety net; some phones, like Xiaomi, keep their navigation bar on top.)
  *  COOLDOWN  Black except the navigation bar, and it stays black for a time you
  *            pick, counted from the moment it went black, even if you reopen the app.
  *
@@ -24,7 +26,7 @@ object Ending {
 
     val DESCRIPTIONS = listOf(
         "The screen goes black, but the navigation buttons stay. Close the app and take a short break to start fresh.",
-        "Everything goes black, buttons too. Lock the phone or go home to get out, then take a short break.",
+        "The dot covers everything from the start, navigation buttons too. Once it's black, press the power button and unlock to start fresh.",
         "The screen goes black and stays black for the time you pick, even if you reopen the app.",
     )
 
@@ -41,7 +43,7 @@ object Ending {
     fun note(ending: Int, secondsLeft: Int = 0): String {
         val away = (DotService.RESET_AWAY_MS / 1000L).toInt()
         val action = when (ending) {
-            HARSH -> "Lock it or go home for $away seconds."
+            HARSH -> "Press the power button, then unlock."
             COOLDOWN -> "Back to normal in ${clock(secondsLeft)}."
             else -> "Close the app for $away seconds to reset."
         }

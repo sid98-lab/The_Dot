@@ -16,7 +16,7 @@ No timers, no limits, no nagging notifications. The dot itself is the signal to 
 - Leaving the app hides the dot, but a quick peek or a brush of the gesture bar doesn't reset it. Only about 30 seconds away from the app starts it fresh.
 - Once it covers the screen, the **Ending** setting decides what happens (an A/B/C test):
   - **Soft:** black everywhere except the navigation buttons. "Your phone is fine. The dot filled the screen. Close the app for 30 seconds to reset."
-  - **Harsh:** black over everything, navigation bar included. Gestures and the power button still work.
+  - **Harsh:** the dot covers everything from the start, navigation bar included. "Press the power button, then unlock." Locking the phone starts it fresh.
   - **Cooldown:** black, with a countdown you choose (30s, 1, 2, 3 or 5 minutes), even if you reopen the app.
 - Safety: going home, locking the phone or pulling down notifications hides the dot instantly, so nobody gets stuck.
 

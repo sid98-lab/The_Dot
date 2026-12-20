@@ -97,6 +97,7 @@ class DotService : AccessibilityService() {
     private var imePackages: Set<String> = emptySet()
 
     // Ending state.
+    private var sessionEnding = Ending.SOFT // the ending chosen when this dot started
     private var blackEnding = Ending.SOFT // the ending in force for the current black screen
     private var cooldownUntil = 0L        // Cooldown ending: black until this time (elapsedRealtime)
     private val ticker = Handler(Looper.getMainLooper())
@@ -116,7 +117,10 @@ class DotService : AccessibilityService() {
     // Screen off (power button, timeout): hide straight away, like leaving the app.
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) leave()
+            if (intent?.action != Intent.ACTION_SCREEN_OFF) return
+            leave()
+            // Harsh ending: locking the phone is the way out, so the next visit starts fresh.
+            if (sessionEnding == Ending.HARSH && cooldownUntil == 0L) lastTargetPkg = null
         }
     }
     private var receiverOn = false
@@ -286,17 +290,25 @@ class DotService : AccessibilityService() {
 
     /** The size the dot needs to cover every corner of the screen from where it is. */
     private fun coverDiameter(): Float {
+        // Harsh covers the whole display, navigation bar included.
+        if (harshLayer()) {
+            val x = cx + offsetX
+            return 2f * hypot(max(x, realW - x), max(cy, realH - cy))
+        }
         val farX = max(cx, screenW - cx)
         val farY = max(cy, screenH - cy)
         return 2f * hypot(farX, farY)
     }
+
+    /** Harsh draws over the navigation bar from the start, not only when black. */
+    private fun harshLayer(): Boolean = sessionEnding == Ending.HARSH
 
     private fun checkCovered() {
         if (!fullBlack && diameter >= coverDiameter()) goBlack()
     }
 
     private fun goBlack() {
-        val ending = Prefs.ending(this)
+        val ending = sessionEnding
         if (ending == Ending.COOLDOWN) {
             cooldownUntil = SystemClock.elapsedRealtime() + Prefs.cooldownSeconds(this) * 1000L
             ticker.removeCallbacks(countdown)
@@ -344,6 +356,7 @@ class DotService : AccessibilityService() {
     private fun resetDot() {
         growAnim?.cancel()
         growAnim = null
+        sessionEnding = Prefs.ending(this)
         startDiameter = START_DP * density
         diameter = startDiameter
         cx = screenW - START_RIGHT_DP * density
@@ -437,7 +450,7 @@ class DotService : AccessibilityService() {
     private fun applyDotWindowSize() {
         val v = dotView ?: return
         val p = dotParams ?: return
-        if (fullBlack && blackEnding == Ending.HARSH) {
+        if (harshLayer() || (fullBlack && blackEnding == Ending.HARSH)) {
             p.x = 0
             p.width = realW
             p.height = realH
@@ -478,7 +491,8 @@ class DotService : AccessibilityService() {
     /** Pushes the current dot position and size to the screen. */
     private fun syncView() {
         dotView?.let {
-            it.dotX = cx
+            // The Harsh layer starts at the display's left edge, not after a side navigation bar.
+            it.dotX = if (harshLayer() || (fullBlack && blackEnding == Ending.HARSH)) cx + offsetX else cx
             it.dotY = cy
             it.radius = diameter / 2f
             it.invalidate()

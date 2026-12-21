@@ -19,6 +19,8 @@ No timers, no limits, no nagging notifications. The dot itself is the signal to 
   - **Harsh:** the dot covers everything from the start, navigation bar included. "Press the power button, then unlock." Locking the phone starts it fresh.
   - **Cooldown:** black, with a countdown you choose (30s, 1, 2, 3 or 5 minutes), even if you reopen the app.
 - Safety: going home, locking the phone or pulling down notifications hides the dot instantly, so nobody gets stuck.
+- **Auto Dot:** a 14, 30 or 66-day plan. The dot starts gentle and gets stricter by itself, but only after a good day (one black screen or fewer). The Friction slider locks while the plan runs, and a calendar of dots shows progress.
+- **Pause dot:** switches the dot off for 24 hours; it comes back by itself.
 
 ## Privacy
 

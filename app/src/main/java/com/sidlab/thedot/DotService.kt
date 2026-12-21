@@ -196,6 +196,11 @@ class DotService : AccessibilityService() {
 
     private fun onAppChanged(pkg: String, className: String? = null) {
         if (pkg in Prefs.targets(this)) {
+            // Pause dot: off for 24 hours, then back by itself.
+            if (AutoDot.isPaused(this)) {
+                leave()
+                return
+            }
             if (activePkg != pkg) {
                 val now = SystemClock.elapsedRealtime()
                 removeOverlay()
@@ -308,6 +313,7 @@ class DotService : AccessibilityService() {
     }
 
     private fun goBlack() {
+        AutoDot.recordBlack(this) // Auto Dot judges each day by how often it went black
         val ending = sessionEnding
         if (ending == Ending.COOLDOWN) {
             cooldownUntil = SystemClock.elapsedRealtime() + Prefs.cooldownSeconds(this) * 1000L
@@ -362,7 +368,7 @@ class DotService : AccessibilityService() {
         cx = screenW - START_RIGHT_DP * density
         cy = screenH - START_BOTTOM_DP * density
         // The slider sets swipes per jump; the jump size is set so STEPS jumps fill the screen.
-        perStep = Growth.swipesPerStep(Prefs.intensity(this))
+        perStep = Growth.swipesPerStep(AutoDot.effectiveStop(this)) // Auto Dot's level, or the slider's
         factor = Growth.factorPerStep(startDiameter, coverDiameter())
         fullBlack = false
         swipes = 0

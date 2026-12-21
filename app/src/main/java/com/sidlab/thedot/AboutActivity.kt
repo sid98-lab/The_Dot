@@ -49,7 +49,10 @@ class AboutActivity : Activity() {
                     "Going home, locking your phone or pulling down notifications hides the dot " +
                     "straight away, so you're never stuck. A quick peek doesn't reset it: only a " +
                     "short break, about 30 seconds away, starts it fresh.\n\n" +
-                    "You can drag the dot anywhere. No timers, no limits, no notifications.",
+                    "Auto Dot runs a 14, 30 or 66-day plan that makes the dot stricter by itself, " +
+                    "stepping up only after a good day. Pause dot switches it off for 24 hours, " +
+                    "then it comes back on its own.\n\n" +
+                    "You can drag the dot anywhere. No limits, no notifications.",
                 14f, white, topDp = 8,
             ),
         )
@@ -62,9 +65,9 @@ class AboutActivity : Activity() {
                     "touches the screen outside the dot, but not where or what you touched.\n\n" +
                     "It never reads what is on your screen and never taps or types for you. It has no " +
                     "internet access, no ads, no analytics and no third-party code, so nothing is " +
-                    "collected, shared or sent anywhere. It keeps only " +
-                    "your two settings: which apps it watches and the friction level. Uninstall the " +
-                    "app and they are gone.",
+                    "collected, shared or sent anywhere. It keeps only your settings and, if you " +
+                    "use Auto Dot, your plan's progress, all on this phone. Uninstall the app and " +
+                    "they are gone.",
                 14f, white, topDp = 8,
             ),
         )

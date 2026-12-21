@@ -307,8 +307,9 @@ class AboutActivity : Activity() {
             setOnClickListener { onClick() }
         }
 
+    /** The Dot's button: a white dot fills it from the corner when tapped (see DotButton). */
     private fun outlinedButton(label: String, onClick: () -> Unit): TextView =
-        TextView(this).apply {
+        DotButton(this).apply {
             text = label
             textSize = 15f
             typeface = fontRegular
@@ -319,9 +320,7 @@ class AboutActivity : Activity() {
                 setStroke(dp(1), white)
                 cornerRadius = dp(2).toFloat()
             }
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { onClick() }
+            onTap(onClick)
             layoutParams = params(20)
         }
 

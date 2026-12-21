@@ -41,3 +41,7 @@ Targets Android 16 (API 36), minimum Android 8.0 (API 26).
 - **1.0.0:** first release, getting ready for a Google Play closed test.
 
 Made by SidLab. Figma: Dot & Drop.
+
+## Credits
+
+The app uses the [Inter](https://rsms.me/inter/) typeface by Rasmus Andersson, bundled under the SIL Open Font License 1.1 (see `app/src/main/assets/fonts/Inter-OFL.txt`).

@@ -41,7 +41,9 @@ class MainActivity : Activity() {
 
     private val white = Color.WHITE
     private val grey = Color.parseColor("#8A8A8A")
-    private val mono: Typeface = Typeface.MONOSPACE
+    // Inter, bundled with the app. Lazy because the app's files aren't ready until onCreate.
+    private val fontRegular: Typeface by lazy { Fonts.inter(this) }
+    private val fontBold: Typeface by lazy { Fonts.inter(this, Fonts.SEMIBOLD) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -183,7 +185,7 @@ class MainActivity : Activity() {
                 CheckBox(this).apply {
                     text = label
                     textSize = 16f
-                    typeface = mono
+                    typeface = fontRegular
                     setTextColor(white)
                     buttonTintList = ColorStateList.valueOf(white)
                     isChecked = pkg in targets
@@ -441,7 +443,7 @@ class MainActivity : Activity() {
             id = View.generateViewId()
             text = label
             textSize = 15f
-            typeface = mono
+            typeface = fontRegular
             setTextColor(white)
             buttonTintList = ColorStateList.valueOf(white)
             setPadding(dp(6), dp(8), dp(12), dp(8))
@@ -461,7 +463,9 @@ class MainActivity : Activity() {
         text = value
         textSize = sizeSp
         setTextColor(color)
-        typeface = if (bold) Typeface.create(mono, Typeface.BOLD) else mono
+        typeface = if (bold) fontBold else fontRegular
+        if (bold && sizeSp >= 24f) letterSpacing = -0.02f
+        if (sizeSp <= 12f && value == value.uppercase()) letterSpacing = 0.08f
         setLineSpacing(0f, 1.25f)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -473,7 +477,7 @@ class MainActivity : Activity() {
         TextView(this).apply {
             text = label
             textSize = 15f
-            typeface = mono
+            typeface = fontRegular
             setTextColor(white)
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(14), dp(16), dp(14))

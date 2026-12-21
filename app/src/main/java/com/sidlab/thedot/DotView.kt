@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
@@ -50,13 +49,13 @@ class DotView(context: Context) : View(context) {
     private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        typeface = Fonts.inter(context, Fonts.SEMIBOLD)
         textSize = sp(16f)
     }
     private val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#8A8A8A")
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.MONOSPACE
+        typeface = Fonts.inter(context)
         textSize = sp(13f)
     }
 

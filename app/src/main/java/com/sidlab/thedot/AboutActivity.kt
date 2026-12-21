@@ -87,7 +87,7 @@ class AboutActivity : Activity() {
         column.addView(row("Rate on Google Play") { rate() })
         column.addView(divider())
 
-        column.addView(text("${versionName()}  \u00B7  Made by SidLab", 12f, grey, topDp = 32))
+        column.addView(text("${versionName()}  \u00B7  Made by SidLab", 13f, grey, topDp = 32))
     }
 
     private fun privacyPage() {
@@ -126,7 +126,7 @@ class AboutActivity : Activity() {
         if (PRIVACY_POLICY_URL.isNotEmpty()) {
             column.addView(link("Read the full privacy policy  \u2192", 14f, topDp = 24) { openUrl(PRIVACY_POLICY_URL) })
         }
-        column.addView(text("Questions about privacy? Write to $SUPPORT_EMAIL", 12f, grey, topDp = 40))
+        column.addView(text("Questions about privacy? Write to $SUPPORT_EMAIL", 13f, grey, topDp = 40))
     }
 
     private fun contactPage() {
@@ -144,7 +144,7 @@ class AboutActivity : Activity() {
         column.addView(
             text("Tip: mention your phone model. It helps us fix things faster.", 13f, grey, topDp = 16),
         )
-        column.addView(text("${versionName()}  \u00B7  Made by SidLab", 12f, grey, topDp = 40))
+        column.addView(text("${versionName()}  \u00B7  Made by SidLab", 13f, grey, topDp = 40))
     }
 
     // ---------------------------------------------------------------- actions

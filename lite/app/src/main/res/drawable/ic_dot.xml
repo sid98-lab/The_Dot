@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon: a light square with the black dot sitting low and to the right,
+     the same spot it starts in on screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M64,66 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 Z" />
+</vector>

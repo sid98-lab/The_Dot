@@ -38,7 +38,8 @@ Targets Android 16 (API 36), minimum Android 8.0 (API 26).
 
 ## Status
 
-- **1.1.0:** first release, getting ready for a Google Play closed test.
+- **1.0.0:** first release, getting ready for a Google Play closed test.
+- **1.1.0:** Lite mode, for phones where UPI and bank apps block Accessibility apps.
 
 Made by SidLab. Figma: Dot & Drop.
 

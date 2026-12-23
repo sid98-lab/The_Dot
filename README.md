@@ -38,9 +38,19 @@ Targets Android 16 (API 36), minimum Android 8.0 (API 26).
 
 ## Status
 
-- **1.0.0:** first release, getting ready for a Google Play closed test.
+- **1.1.0:** first release, getting ready for a Google Play closed test.
 
 Made by SidLab. Figma: Dot & Drop.
+
+## Lite mode (1.1.0)
+
+Some UPI and bank apps refuse to work while any Accessibility app is switched on. Lite mode runs The Dot without Accessibility:
+
+- **Usage access** tells it which app is in front (checked twice a second while the screen is on).
+- **Display over other apps** draws the dot.
+- A foreground service keeps it running, so Android shows a small "The Dot is on" notification.
+
+Differences from Full mode: the dot appears and hides up to about half a second late; it grows with taps instead of scrolls; Harsh can't cover the navigation buttons (instead, every watched app stays black until you lock and unlock); and the square around the dot can't be tapped through.
 
 ## Credits
 

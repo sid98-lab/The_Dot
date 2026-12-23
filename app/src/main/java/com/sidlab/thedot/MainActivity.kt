@@ -38,6 +38,16 @@ class MainActivity : Activity() {
     private lateinit var preview: PreviewView
     private lateinit var seekBar: SeekBar
     private lateinit var lockNote: TextView
+    private lateinit var modeNote: TextView
+    private lateinit var a11yWarn: TextView
+    private lateinit var a11yButton: TextView
+    private lateinit var endingNote: TextView
+    private lateinit var cooldownRow: RadioGroup
+    private var endingNow = Ending.DEFAULT
+
+    // Lite mode setup: which permission screen we sent you to, so we can carry on when you're back.
+    private var pendingLite = false
+    private var askedFor = ""
 
     private val white = Color.WHITE
     private val grey = Color.parseColor("#8A8A8A")
@@ -61,15 +71,44 @@ class MainActivity : Activity() {
             ),
         )
 
-        status = text("", 16f, white, topDp = 32)
+        // How it runs: Full (Accessibility) or Lite (no Accessibility, works with UPI apps).
+        column.addView(text("HOW IT RUNS", 12f, grey, topDp = 32))
+        val modeNow = Prefs.mode(this)
+        column.addView(
+            RadioGroup(this).apply {
+                orientation = RadioGroup.VERTICAL
+                addView(radio("Full  \u00B7  uses Accessibility", modeNow == Prefs.MODE_FULL) { switchMode(Prefs.MODE_FULL) })
+                addView(radio("Lite  \u00B7  works with UPI apps", modeNow == Prefs.MODE_LITE) { switchMode(Prefs.MODE_LITE) })
+            },
+        )
+        modeNote = text("", 13f, grey, topDp = 4)
+        column.addView(modeNote)
+
+        status = text("", 16f, white, topDp = 28)
         column.addView(status)
 
         switchButton = outlinedButton("Turn on in Accessibility settings") {
-            // Google Play requires this disclosure, and a clear "yes", before we send
-            // anyone to switch on an Accessibility service that isn't an accessibility tool.
-            if (isServiceOn()) openAccessibilitySettings() else showDisclosure()
+            if (Prefs.isLite(this)) {
+                liteButton()
+            } else if (isServiceOn()) {
+                openAccessibilitySettings()
+            } else {
+                // Google Play requires this disclosure, and a clear "yes", before we send
+                // anyone to switch on an Accessibility service that isn't an accessibility tool.
+                showDisclosure()
+            }
         }
         column.addView(switchButton)
+
+        // Lite mode while the full version is still switched on in Accessibility settings.
+        a11yWarn = text(
+            "The Dot is still switched on in Accessibility settings. Switch it off there, " +
+                "so UPI and bank apps work normally.",
+            13f, grey, topDp = 12,
+        )
+        column.addView(a11yWarn)
+        a11yButton = outlinedButton("Open Accessibility settings") { openAccessibilitySettings() }
+        column.addView(a11yButton)
 
         // Pause dot: off for 24 hours, then back by itself.
         pauseNote = text("", 13f, grey, topDp = 12)
@@ -144,8 +183,8 @@ class MainActivity : Activity() {
 
         // Ending: what happens once the dot covers the screen (an A/B/C test).
         column.addView(text("ENDING", 12f, grey, topDp = 36))
-        val endingNote = text("", 13f, grey, topDp = 4)
-        val cooldownRow = RadioGroup(this).apply {
+        endingNote = text("", 13f, grey, topDp = 4)
+        cooldownRow = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
             val current = Prefs.cooldownSeconds(this@MainActivity)
             Ending.COOLDOWN_SECONDS.forEachIndexed { i, seconds ->
@@ -156,11 +195,7 @@ class MainActivity : Activity() {
                 )
             }
         }
-        fun showEnding(ending: Int) {
-            endingNote.text = Ending.DESCRIPTIONS[ending]
-            cooldownRow.visibility = if (ending == Ending.COOLDOWN) View.VISIBLE else View.GONE
-        }
-        val endingNow = Prefs.ending(this)
+        endingNow = Prefs.ending(this)
         column.addView(
             RadioGroup(this).apply {
                 orientation = RadioGroup.VERTICAL
@@ -168,7 +203,8 @@ class MainActivity : Activity() {
                     addView(
                         radio(name, ending == endingNow) {
                             Prefs.setEnding(this@MainActivity, ending)
-                            showEnding(ending)
+                            endingNow = ending
+                            showEnding()
                         },
                     )
                 }
@@ -176,7 +212,7 @@ class MainActivity : Activity() {
         )
         column.addView(endingNote)
         column.addView(cooldownRow)
-        showEnding(endingNow)
+        showEnding()
 
         column.addView(text("WATCH THESE APPS", 12f, grey, topDp = 36))
         val targets = Prefs.targets(this)
@@ -227,25 +263,73 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (pendingLite) {
+            // Back from a permission screen: carry on if you allowed it, otherwise stop asking.
+            val granted = when (askedFor) {
+                "usage" -> Lite.hasUsageAccess(this)
+                "overlay" -> Lite.canDraw(this)
+                else -> false
+            }
+            if (granted) continueLite() else pendingLite = false
+        } else if (Prefs.isLite(this) && Prefs.liteOn(this) && !LiteService.running) {
+            // Lite mode should be on but isn't (the phone stopped it): start it again.
+            Lite.startIfWanted(this)
+        }
         refresh()
+        status.postDelayed({ refresh() }, 600L) // the service takes a moment to start
     }
 
     /** Brings every part of the screen up to date. */
     private fun refresh() {
-        val on = isServiceOn()
-        status.text = when {
-            !on -> "○  The Dot is off"
-            isServiceRunning() -> "●  The Dot is on"
-            // Switched on, but Android (or a battery saver) has stopped it.
-            else -> "▲  The Dot has stopped. Switch it off and on again in Accessibility settings."
+        val lite = Prefs.isLite(this)
+        modeNote.text = if (lite) {
+            "No Accessibility, so UPI and bank apps work. Counts taps instead of scrolls, " +
+                "and shows a small notification while it's on."
+        } else {
+            "Counts every scroll, and Harsh can cover the navigation buttons. Some UPI and " +
+                "bank apps won't work while it's on."
         }
-        switchButton.text = if (on) "Open Accessibility settings" else "Turn on in Accessibility settings"
+        showEnding()
+
+        val active: Boolean
+        if (lite) {
+            val wanted = Prefs.liteOn(this)
+            val ready = Lite.ready(this)
+            active = wanted && ready
+            status.text = when {
+                !wanted -> "\u25CB  The Dot is off"
+                !ready -> "\u25B2  The Dot needs its permissions again."
+                LiteService.running -> "\u25CF  The Dot is on (Lite)"
+                else -> "\u25B2  The Dot has stopped. Tap below to start it again."
+            }
+            switchButton.text = when {
+                !wanted -> "Turn on Lite mode"
+                !ready -> "Give permissions"
+                LiteService.running -> "Turn off The Dot"
+                else -> "Start The Dot"
+            }
+            val oldOn = isServiceOn()
+            a11yWarn.visibility = if (oldOn) View.VISIBLE else View.GONE
+            a11yButton.visibility = if (oldOn) View.VISIBLE else View.GONE
+        } else {
+            val on = isServiceOn()
+            active = on
+            status.text = when {
+                !on -> "\u25CB  The Dot is off"
+                isServiceRunning() -> "\u25CF  The Dot is on"
+                // Switched on, but Android (or a battery saver) has stopped it.
+                else -> "\u25B2  The Dot has stopped. Switch it off and on again in Accessibility settings."
+            }
+            switchButton.text = if (on) "Open Accessibility settings" else "Turn on in Accessibility settings"
+            a11yWarn.visibility = View.GONE
+            a11yButton.visibility = View.GONE
+        }
 
         // Pause dot.
         val until = AutoDot.pausedUntil(this)
-        pauseNote.visibility = if (on && until > 0L) View.VISIBLE else View.GONE
+        pauseNote.visibility = if (active && until > 0L) View.VISIBLE else View.GONE
         pauseNote.text = "Paused until ${whenText(until)}. It turns back on by itself."
-        pauseButton.visibility = if (on) View.VISIBLE else View.GONE
+        pauseButton.visibility = if (active) View.VISIBLE else View.GONE
         pauseButton.text = if (until > 0L) "Resume now" else "Pause the dot for 24 hours"
 
         // Auto Dot.
@@ -326,6 +410,113 @@ class MainActivity : Activity() {
         seekBar.isEnabled = !plan.active
         seekBar.alpha = if (plan.active) 0.35f else 1f
         lockNote.visibility = if (plan.active) View.VISIBLE else View.GONE
+    }
+
+    private fun showEnding() {
+        endingNote.text = Ending.description(endingNow, Prefs.isLite(this))
+        cooldownRow.visibility = if (endingNow == Ending.COOLDOWN) View.VISIBLE else View.GONE
+    }
+
+    // ---------------------------------------------------------------- Full / Lite
+
+    private fun switchMode(mode: Int) {
+        if (mode == Prefs.mode(this)) return
+        Prefs.setMode(this, mode)
+        if (mode == Prefs.MODE_FULL) {
+            Prefs.setLiteOn(this, false)
+            Lite.stop(this)
+        }
+        pendingLite = false
+        refresh()
+    }
+
+    /** The main button in Lite mode: turn on (with the steps), start again, or turn off. */
+    private fun liteButton() {
+        val wanted = Prefs.liteOn(this)
+        when {
+            wanted && Lite.ready(this) && LiteService.running -> {
+                Prefs.setLiteOn(this, false)
+                Lite.stop(this)
+                refresh()
+                status.postDelayed({ refresh() }, 600L)
+            }
+            !wanted -> showLiteDisclosure()
+            else -> {
+                pendingLite = true
+                continueLite()
+            }
+        }
+    }
+
+    /** The next Lite step: usage access, then display over other apps, then start. */
+    private fun continueLite() {
+        when {
+            !Lite.hasUsageAccess(this) -> {
+                pendingLite = true
+                askedFor = "usage"
+                openSettings(Lite.usageAccessIntent(this), Lite.usageAccessListIntent())
+            }
+            !Lite.canDraw(this) -> {
+                pendingLite = true
+                askedFor = "overlay"
+                openSettings(Lite.overlayIntent(this), null)
+            }
+            else -> {
+                pendingLite = false
+                askedFor = ""
+                askForNotifications()
+                Prefs.setLiteOn(this, true)
+                Lite.startIfWanted(this)
+                refresh()
+                status.postDelayed({ refresh() }, 600L)
+            }
+        }
+    }
+
+    private fun openSettings(intent: Intent, fallback: Intent?) {
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            if (fallback != null) {
+                try {
+                    startActivity(fallback)
+                } catch (e2: Exception) {
+                    pendingLite = false
+                }
+            } else {
+                pendingLite = false
+            }
+        }
+    }
+
+    /** Android 13+: ask once to show Lite mode's notification. It works either way. */
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
+    private fun showLiteDisclosure() {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Lite mode")
+            .setMessage(
+                "Lite mode doesn't use Accessibility. It asks for two permissions instead:\n\n" +
+                    "\u2022 Usage access: to know which app is open, so the dot shows only in the apps you choose\n" +
+                    "\u2022 Display over other apps: to draw the dot on top of that app\n\n" +
+                    "It also notices when your finger touches the screen outside the dot, but not " +
+                    "where you touched or what you touched. Android shows a small notification " +
+                    "while Lite mode is on.\n\n" +
+                    "Nothing is collected or shared, and nothing leaves your phone.\n\n" +
+                    "Tap Agree, then find The Dot in each list and allow it.",
+            )
+            .setPositiveButton("Agree") { _, _ ->
+                pendingLite = true
+                continueLite()
+            }
+            .setNegativeButton("No thanks", null)
+            .show()
     }
 
     private fun confirmPause() {

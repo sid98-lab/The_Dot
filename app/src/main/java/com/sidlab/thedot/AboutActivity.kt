@@ -97,10 +97,18 @@ class AboutActivity : Activity() {
         column.addView(label("WHAT IT USES", topDp = 36))
         column.addView(
             text(
-                "Android's Accessibility Service, only to know which app is open, when it scrolls, " +
-                    "and that your finger touched the screen. Not where, and not what. " +
+                "Full mode: Android's Accessibility Service, only to know which app is open, when it " +
+                    "scrolls, and that your finger touched the screen. Not where, and not what. " +
                     "It also lets the dot be drawn on top.",
                 15f, white, topDp = 10,
+            ),
+        )
+        column.addView(
+            text(
+                "Lite mode: Usage access, only to know which app is open, and permission to display " +
+                    "over other apps, to draw the dot. It also notices that your finger touched the " +
+                    "screen. Not where, and not what.",
+                15f, white, topDp = 12,
             ),
         )
 

@@ -30,6 +30,13 @@ object Ending {
         "The screen goes black and stays black for the time you pick, even if you reopen the app.",
     )
 
+    /** Lite mode can't draw over the navigation buttons, so Harsh works a little differently there. */
+    const val HARSH_LITE =
+        "Once it's black, every watched app stays black until you press the power button and unlock. (Lite mode can't cover the navigation buttons.)"
+
+    fun description(ending: Int, lite: Boolean): String =
+        if (lite && ending == HARSH) HARSH_LITE else DESCRIPTIONS[ending]
+
     /** Cooldown lengths in seconds, with their labels. */
     val COOLDOWN_SECONDS = listOf(30, 60, 120, 180, 300)
     val COOLDOWN_LABELS = listOf("30s", "1m", "2m", "3m", "5m")

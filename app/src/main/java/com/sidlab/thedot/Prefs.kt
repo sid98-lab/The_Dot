@@ -75,4 +75,30 @@ object Prefs {
             .putStringSet(KEY_TARGETS, next)
             .apply()
     }
+
+    /**
+     * How The Dot runs: FULL uses Accessibility (DotService), LITE uses Usage access
+     * plus "Display over other apps" (LiteService), so UPI and bank apps don't object.
+     */
+    const val MODE_FULL = 0
+    const val MODE_LITE = 1
+    private const val KEY_MODE = "mode"
+    private const val KEY_LITE_ON = "lite_on"
+
+    fun mode(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_MODE, MODE_FULL)
+
+    fun isLite(context: Context): Boolean = mode(context) == MODE_LITE
+
+    fun setMode(context: Context, mode: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_MODE, mode).apply()
+    }
+
+    /** Lite mode switched on by the user (it starts again after a restart). */
+    fun liteOn(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_LITE_ON, false)
+
+    fun setLiteOn(context: Context, on: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_LITE_ON, on).apply()
+    }
 }

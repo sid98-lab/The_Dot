@@ -22,7 +22,6 @@ class MainActivity : Activity() {
     private lateinit var ui: Ui
     private lateinit var statusDot: StatusDotView
     private lateinit var statusText: TextView
-    private lateinit var noteAbove: TextView
     private lateinit var mainButton: DotButton
     private lateinit var noteBelow: TextView
     private lateinit var preview: PreviewView
@@ -90,8 +89,6 @@ class MainActivity : Activity() {
                 addView(statusText)
             },
         )
-        noteAbove = ui.text("", 13f, c.muted, topDp = 10)
-        column.addView(noteAbove)
         mainButton = ui.button("Turn on The Dot") { onMainButton() }
         column.addView(mainButton)
         noteBelow = ui.text("", 13f, c.muted, topDp = 10)
@@ -202,7 +199,6 @@ class MainActivity : Activity() {
             !on -> {
                 statusDot.state = StatusDotView.OFF
                 statusText.text = "The Dot is off"
-                show(noteAbove, null)
                 mainButton.text = "Turn on The Dot"
                 show(noteBelow, Phone.switchOnPath())
                 action = TURN_ON
@@ -211,7 +207,6 @@ class MainActivity : Activity() {
                 // Switched on in settings, but the phone (or a battery saver) has stopped it.
                 statusDot.state = StatusDotView.OFF
                 statusText.text = "The Dot has stopped"
-                show(noteAbove, null)
                 mainButton.text = "Open Accessibility settings"
                 show(noteBelow, "Your phone stopped it. Switch it off and on again there, or tap ? for help.")
                 action = OPEN_SETTINGS
@@ -220,20 +215,18 @@ class MainActivity : Activity() {
                 statusDot.state = StatusDotView.PAUSED
                 statusText.text = "The Dot is paused"
                 val until = AutoDot.pausedUntil(this)
+                mainButton.text = "Resume now"
                 if (AutoDot.pausedUntilResumed(this)) {
-                    show(noteAbove, "Paused until you resume it.")
+                    show(noteBelow, "Paused until you resume it.")
                 } else {
-                    show(noteAbove, "Paused until ${whenText(until)}. It comes back on by itself.")
+                    show(noteBelow, "Paused until ${whenText(until)}. It comes back on by itself.")
                     statusText.postDelayed(pauseEnds, (until - System.currentTimeMillis() + 500L).coerceAtLeast(500L))
                 }
-                mainButton.text = "Resume now"
-                show(noteBelow, null)
                 action = RESUME
             }
             else -> {
                 statusDot.state = StatusDotView.ON
                 statusText.text = "The Dot is on"
-                show(noteAbove, null)
                 mainButton.text = "Pause the dot"
                 show(noteBelow, "To switch it off, tap ? for the steps.")
                 action = PAUSE

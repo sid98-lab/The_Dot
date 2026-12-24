@@ -408,7 +408,7 @@ class Ui(private val activity: Activity) {
     fun showSheet(scrolls: Boolean, build: (body: LinearLayout, dialog: Dialog) -> Unit): Dialog {
         val dialog = Dialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val outer = LinearLayout(activity).apply {
+        val outer = SheetFrame(activity).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 setColor(c.surface)
@@ -416,18 +416,23 @@ class Ui(private val activity: Activity) {
                 cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
             }
         }
-        // The handle: a small bar at the top that says "this slides".
+        // The handle: a small bar at the top that says "pull me down". Its strip is
+        // tall enough to grab easily; dragging it moves the whole sheet.
         outer.addView(
-            View(activity).apply {
-                background = GradientDrawable().apply {
-                    setColor(c.muted)
-                    cornerRadius = dpf(2f)
-                }
-                alpha = 0.5f
-                layoutParams = LinearLayout.LayoutParams(dp(36), dp(4)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    topMargin = dp(12)
-                }
+            LinearLayout(activity).apply {
+                gravity = Gravity.CENTER
+                contentDescription = "Drag down to close"
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(28))
+                addView(
+                    View(activity).apply {
+                        background = GradientDrawable().apply {
+                            setColor(c.muted)
+                            cornerRadius = dpf(2f)
+                        }
+                        alpha = 0.5f
+                        layoutParams = LinearLayout.LayoutParams(dp(36), dp(4))
+                    },
+                )
             },
         )
         val body = LinearLayout(activity).apply {
@@ -451,6 +456,7 @@ class Ui(private val activity: Activity) {
                 }
                 addView(body)
             }
+            outer.scroll = scroll
             outer.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         } else {
             outer.addView(body)
@@ -469,8 +475,19 @@ class Ui(private val activity: Activity) {
                 WindowManager.LayoutParams.WRAP_CONTENT
             }
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, height)
-            w.setDimAmount(0.6f)
+            w.setDimAmount(DIM)
+            // Pulling the sheet down lightens the dim behind it.
+            outer.onPull = { pulled -> w.setDimAmount(DIM * (1f - pulled)) }
+        }
+        outer.onClosed = {
+            // It has already slid off by hand, so close without the slide-down animation.
+            dialog.window?.setWindowAnimations(0)
+            dialog.dismiss()
         }
         return dialog
+    }
+
+    private companion object {
+        const val DIM = 0.6f
     }
 }

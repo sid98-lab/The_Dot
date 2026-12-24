@@ -2,206 +2,137 @@ package com.sidlab.thedot
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
 import android.view.accessibility.AccessibilityManager
-import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 
 /**
- * The only screen in the app: says whether The Dot is on, sends you to the
- * Accessibility settings to switch it on, and lets you choose which apps it watches.
+ * The settings screen: status, switching on, pausing, Friction, what happens when
+ * it's full, and which apps the dot watches. Help and the theme switch sit top right.
  */
 class MainActivity : Activity() {
 
-    private lateinit var status: TextView
-    private lateinit var switchButton: TextView
-    private lateinit var pauseNote: TextView
-    private lateinit var pauseButton: TextView
-    private lateinit var autoBox: LinearLayout
+    private lateinit var ui: Ui
+    private lateinit var statusDot: StatusDotView
+    private lateinit var statusText: TextView
+    private lateinit var noteAbove: TextView
+    private lateinit var mainButton: DotButton
+    private lateinit var noteBelow: TextView
     private lateinit var preview: PreviewView
-    private lateinit var seekBar: SeekBar
-    private lateinit var lockNote: TextView
-    private lateinit var modeNote: TextView
-    private lateinit var a11yWarn: TextView
-    private lateinit var a11yButton: TextView
+    private lateinit var stepper: FrictionStepper
     private lateinit var endingNote: TextView
     private lateinit var cooldownRow: RadioGroup
     private var endingNow = Ending.DEFAULT
+    private var darkAtStart = false
 
-    // Lite mode setup: which permission screen we sent you to, so we can carry on when you're back.
-    private var pendingLite = false
-    private var askedFor = ""
+    /** What the main button does right now. */
+    private var action = TURN_ON
 
-    private val white = Color.WHITE
-    private val grey = Color.parseColor("#8A8A8A")
-    // Inter, bundled with the app. Lazy because the app's files aren't ready until onCreate.
-    private val fontRegular: Typeface by lazy { Fonts.inter(this) }
-    private val fontBold: Typeface by lazy { Fonts.inter(this, Fonts.SEMIBOLD) }
+    /** Refreshes the screen when a timed pause ends while it's open. */
+    private val pauseEnds = Runnable { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ui = Ui(this)
+        darkAtStart = ui.c.dark
+        val c = ui.c
+        val column = LinearLayout(this)
 
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(32), dp(24), dp(32))
-        }
-
-        column.addView(text("The Dot", 34f, white, bold = true))
-        column.addView(
-            text(
-                "A dot that grows as you scroll, until your screen goes black.",
-                15f, grey, topDp = 12,
-            ),
-        )
-
-        // How it runs: Full (Accessibility) or Lite (no Accessibility, works with UPI apps).
-        column.addView(text("HOW IT RUNS", 12f, grey, topDp = 32))
-        val modeNow = Prefs.mode(this)
-        column.addView(
-            RadioGroup(this).apply {
-                orientation = RadioGroup.VERTICAL
-                addView(radio("Full  \u00B7  uses Accessibility", modeNow == Prefs.MODE_FULL) { switchMode(Prefs.MODE_FULL) })
-                addView(radio("Lite  \u00B7  works with UPI apps", modeNow == Prefs.MODE_LITE) { switchMode(Prefs.MODE_LITE) })
-            },
-        )
-        modeNote = text("", 13f, grey, topDp = 4)
-        column.addView(modeNote)
-
-        status = text("", 16f, white, topDp = 28)
-        column.addView(status)
-
-        switchButton = outlinedButton("Turn on in Accessibility settings") {
-            if (Prefs.isLite(this)) {
-                liteButton()
-            } else if (isServiceOn()) {
-                openAccessibilitySettings()
-            } else {
-                // Google Play requires this disclosure, and a clear "yes", before we send
-                // anyone to switch on an Accessibility service that isn't an accessibility tool.
-                showDisclosure()
-            }
-        }
-        column.addView(switchButton)
-
-        // Lite mode while the full version is still switched on in Accessibility settings.
-        a11yWarn = text(
-            "The Dot is still switched on in Accessibility settings. Switch it off there, " +
-                "so UPI and bank apps work normally.",
-            13f, grey, topDp = 12,
-        )
-        column.addView(a11yWarn)
-        a11yButton = outlinedButton("Open Accessibility settings") { openAccessibilitySettings() }
-        column.addView(a11yButton)
-
-        // Pause dot: off for 24 hours, then back by itself.
-        pauseNote = text("", 13f, grey, topDp = 12)
-        column.addView(pauseNote)
-        pauseButton = outlinedButton("Pause the dot for 24 hours") {
-            if (AutoDot.isPaused(this)) {
-                AutoDot.resume(this)
-                refresh()
-            } else {
-                confirmPause()
-            }
-        }
-        column.addView(pauseButton)
-
-        // Auto Dot: a plan that makes the dot stricter by itself.
-        column.addView(text("AUTO DOT", 12f, grey, topDp = 36))
-        autoBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        column.addView(autoBox)
-
-        column.addView(text("FRICTION", 12f, grey, topDp = 36))
-        preview = PreviewView(this).apply {
-            intensity = AutoDot.effectiveStop(this@MainActivity)
-            layoutParams = LinearLayout.LayoutParams(dp(112), dp(224)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = dp(16)
-            }
-        }
-        column.addView(preview)
-        seekBar = SeekBar(this).apply {
-                max = Growth.MAX_STOP // 8 stops: every 32, 28, 24, 20, 16, 12, 8, 4 swipes
-                progress = AutoDot.effectiveStop(this@MainActivity)
-                progressTintList = ColorStateList.valueOf(white)
-                progressBackgroundTintList = ColorStateList.valueOf(grey)
-                thumbTintList = ColorStateList.valueOf(white)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(20) }
-                setOnSeekBarChangeListener(
-                    object : SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                            if (!fromUser) return
-                            preview.intensity = value
-                            Prefs.setIntensity(this@MainActivity, value)
-                        }
-                        override fun onStartTrackingTouch(bar: SeekBar) {}
-                        override fun onStopTrackingTouch(bar: SeekBar) {}
-                    },
-                )
-            }
-        column.addView(seekBar)
+        // Top bar: title, theme switch, Help.
         column.addView(
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(16), dp(4), dp(16), 0)
-                for ((label, align) in listOf(
-                    "Gentle" to Gravity.START,
-                    "Medium" to Gravity.CENTER_HORIZONTAL,
-                    "Firm" to Gravity.END,
-                )) {
-                    addView(
-                        text(label, 12f, grey).apply {
-                            gravity = align
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        },
-                    )
-                }
-            },
-        )
-        lockNote = text("Auto Dot is setting this while your plan runs.", 12f, grey, topDp = 8)
-        column.addView(lockNote)
-
-        // Ending: what happens once the dot covers the screen (an A/B/C test).
-        column.addView(text("ENDING", 12f, grey, topDp = 36))
-        endingNote = text("", 13f, grey, topDp = 4)
-        cooldownRow = RadioGroup(this).apply {
-            orientation = RadioGroup.HORIZONTAL
-            val current = Prefs.cooldownSeconds(this@MainActivity)
-            Ending.COOLDOWN_SECONDS.forEachIndexed { i, seconds ->
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = ui.params()
                 addView(
-                    radio(Ending.COOLDOWN_LABELS[i], seconds == current) {
-                        Prefs.setCooldownSeconds(this@MainActivity, seconds)
+                    ui.text("The Dot", 34f, bold = true).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     },
                 )
+                addView(
+                    ui.iconButton(
+                        if (c.dark) R.drawable.ic_light_mode else R.drawable.ic_dark_mode,
+                        if (c.dark) "Switch to light theme" else "Switch to dark theme",
+                    ) { toggleTheme() },
+                )
+                addView(
+                    ui.iconButton(R.drawable.ic_help, "Help") {
+                        startActivity(Intent(this@MainActivity, HelpActivity::class.java))
+                    },
+                )
+            },
+        )
+        column.addView(ui.text("A dot that grows as you scroll, until your screen goes black.", 15f, c.muted, topDp = 8))
+
+        // Status: ring (off), green dot (on), yellow split dot (paused).
+        statusDot = StatusDotView(this).apply {
+            ringColor = c.text
+            onColor = c.statusOn
+            pausedColor = c.statusPaused
+        }
+        statusText = ui.text("", 16f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { marginStart = ui.dp(12) }
+        }
+        column.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = ui.params(28)
+                addView(statusDot)
+                addView(statusText)
+            },
+        )
+        noteAbove = ui.text("", 13f, c.muted, topDp = 10)
+        column.addView(noteAbove)
+        mainButton = ui.button("Turn on The Dot") { onMainButton() }
+        column.addView(mainButton)
+        noteBelow = ui.text("", 13f, c.muted, topDp = 10)
+        column.addView(noteBelow)
+
+        // Friction: the live preview and the 7-stop stepper.
+        column.addView(ui.label("FRICTION", 36))
+        val stopNow = AutoDot.effectiveStop(this)
+        preview = PreviewView(this).apply {
+            setColors(c.text, c.screen)
+            intensity = stopNow
+            layoutParams = LinearLayout.LayoutParams(ui.dp(112), ui.dp(224)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = ui.dp(16)
             }
         }
+        column.addView(preview)
+        stepper = FrictionStepper(this).apply {
+            activeColor = c.text
+            inactiveColor = c.future
+            labelColor = c.muted
+            setTypeface(ui.regular)
+            stop = stopNow
+            onChange = { s ->
+                Prefs.setIntensity(this@MainActivity, s)
+                preview.intensity = s
+            }
+            layoutParams = ui.params(24)
+        }
+        column.addView(stepper)
+
+        // When it's full: Gentle, Harsh or Cooldown.
+        column.addView(ui.label("WHEN IT'S FULL", 36))
         endingNow = Prefs.ending(this)
         column.addView(
             RadioGroup(this).apply {
                 orientation = RadioGroup.VERTICAL
+                layoutParams = ui.params(4)
                 Ending.NAMES.forEachIndexed { ending, name ->
                     addView(
-                        radio(name, ending == endingNow) {
+                        ui.radio(name, ending == endingNow) {
                             Prefs.setEnding(this@MainActivity, ending)
                             endingNow = ending
                             showEnding()
@@ -210,397 +141,209 @@ class MainActivity : Activity() {
                 }
             },
         )
+        endingNote = ui.text("", 13f, c.muted, topDp = 4)
         column.addView(endingNote)
+        cooldownRow = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            layoutParams = ui.params(4)
+            val current = Prefs.cooldownSeconds(this@MainActivity)
+            Ending.COOLDOWN_SECONDS.forEachIndexed { i, seconds ->
+                addView(
+                    ui.radio(Ending.COOLDOWN_LABELS[i], seconds == current) {
+                        Prefs.setCooldownSeconds(this@MainActivity, seconds)
+                    },
+                )
+            }
+        }
         column.addView(cooldownRow)
         showEnding()
 
-        column.addView(text("WATCH THESE APPS", 12f, grey, topDp = 36))
+        // Which apps it watches.
+        column.addView(ui.label("WATCH THESE APPS", 36))
         val targets = Prefs.targets(this)
-        for ((pkg, label) in Prefs.APPS) {
-            column.addView(
-                CheckBox(this).apply {
-                    text = label
-                    textSize = 16f
-                    typeface = fontRegular
-                    setTextColor(white)
-                    buttonTintList = ColorStateList.valueOf(white)
-                    isChecked = pkg in targets
-                    setPadding(dp(8), dp(10), 0, dp(10))
-                    setOnCheckedChangeListener { _, on -> Prefs.setTarget(this@MainActivity, pkg, on) }
-                },
-            )
+        for ((pkg, name) in Prefs.APPS) {
+            column.addView(ui.checkbox(name, pkg in targets) { on -> Prefs.setTarget(this, pkg, on) })
         }
 
         column.addView(
-            outlinedButton("About The Dot") {
+            ui.button("About The Dot", topDp = 40) {
                 startActivity(Intent(this, AboutActivity::class.java))
-            }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(40) },
+            },
         )
-        column.addView(text("Made by SidLab", 12f, grey, topDp = 24))
+        column.addView(ui.text("Made by SidLab", 13f, c.muted, topDp = 24))
 
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#0B0B0B"))
-            addView(column)
-        }
-        // Keep the content clear of the status bar and navigation bar.
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                v.setPadding(
-                    insets.systemWindowInsetLeft,
-                    insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight,
-                    insets.systemWindowInsetBottom,
-                )
-            }
-            insets
-        }
-        setContentView(scroll)
+        ui.page(column)
     }
 
     override fun onResume() {
         super.onResume()
-        if (pendingLite) {
-            // Back from a permission screen: carry on if you allowed it, otherwise stop asking.
-            val granted = when (askedFor) {
-                "usage" -> Lite.hasUsageAccess(this)
-                "overlay" -> Lite.canDraw(this)
-                else -> false
-            }
-            if (granted) continueLite() else pendingLite = false
-        } else if (Prefs.isLite(this) && Prefs.liteOn(this) && !LiteService.running) {
-            // Lite mode should be on but isn't (the phone stopped it): start it again.
-            Lite.startIfWanted(this)
+        // The phone switched between dark and light while The Dot follows it.
+        if (Palette.isDark(this) != darkAtStart) {
+            recreate()
+            return
         }
         refresh()
-        status.postDelayed({ refresh() }, 600L) // the service takes a moment to start
+        statusText.postDelayed({ refresh() }, 600L) // the service can take a moment to start
     }
 
-    /** Brings every part of the screen up to date. */
+    override fun onPause() {
+        super.onPause()
+        statusText.removeCallbacks(pauseEnds)
+    }
+
+    /** Brings the status, the main button and its notes up to date. */
     private fun refresh() {
-        val lite = Prefs.isLite(this)
-        modeNote.text = if (lite) {
-            "No Accessibility, so UPI and bank apps work. Counts taps instead of scrolls, " +
-                "and shows a small notification while it's on."
-        } else {
-            "Counts every scroll, and Harsh can cover the navigation buttons. Some UPI and " +
-                "bank apps won't work while it's on."
-        }
-        showEnding()
+        val on = isServiceOn()
+        val running = on && isServiceRunning()
+        val paused = on && AutoDot.isPaused(this)
+        statusText.removeCallbacks(pauseEnds)
 
-        val active: Boolean
-        if (lite) {
-            val wanted = Prefs.liteOn(this)
-            val ready = Lite.ready(this)
-            active = wanted && ready
-            status.text = when {
-                !wanted -> "\u25CB  The Dot is off"
-                !ready -> "\u25B2  The Dot needs its permissions again."
-                LiteService.running -> "\u25CF  The Dot is on (Lite)"
-                else -> "\u25B2  The Dot has stopped. Tap below to start it again."
-            }
-            switchButton.text = when {
-                !wanted -> "Turn on Lite mode"
-                !ready -> "Give permissions"
-                LiteService.running -> "Turn off The Dot"
-                else -> "Start The Dot"
-            }
-            val oldOn = isServiceOn()
-            a11yWarn.visibility = if (oldOn) View.VISIBLE else View.GONE
-            a11yButton.visibility = if (oldOn) View.VISIBLE else View.GONE
-        } else {
-            val on = isServiceOn()
-            active = on
-            status.text = when {
-                !on -> "\u25CB  The Dot is off"
-                isServiceRunning() -> "\u25CF  The Dot is on"
-                // Switched on, but Android (or a battery saver) has stopped it.
-                else -> "\u25B2  The Dot has stopped. Switch it off and on again in Accessibility settings."
-            }
-            switchButton.text = if (on) "Open Accessibility settings" else "Turn on in Accessibility settings"
-            a11yWarn.visibility = View.GONE
-            a11yButton.visibility = View.GONE
-        }
-
-        // Pause dot.
-        val until = AutoDot.pausedUntil(this)
-        pauseNote.visibility = if (active && until > 0L) View.VISIBLE else View.GONE
-        pauseNote.text = "Paused until ${whenText(until)}. It turns back on by itself."
-        pauseButton.visibility = if (active) View.VISIBLE else View.GONE
-        pauseButton.text = if (until > 0L) "Resume now" else "Pause the dot for 24 hours"
-
-        // Auto Dot.
-        val plan = AutoDot.state(this)
-        autoBox.removeAllViews()
         when {
-            plan.active -> {
-                autoBox.addView(
-                    text(
-                        "Day ${plan.dayNumber} of ${plan.planDays}  \u00B7  grows every " +
-                            "${Growth.swipesPerStep(plan.stop)} swipes",
-                        15f, white, topDp = 8,
-                    ),
-                )
-                autoBox.addView(
-                    DotCalendarView(this).apply {
-                        planDays = plan.planDays
-                        history = plan.history
-                        today = plan.dayNumber
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        ).apply { topMargin = dp(16) }
-                    },
-                )
-                autoBox.addView(
-                    text(
-                        "It steps up only after a good day: one black screen or fewer.",
-                        13f, grey, topDp = 14,
-                    ),
-                )
-                autoBox.addView(outlinedButton("Stop Auto Dot") { confirmStopPlan() })
+            !on -> {
+                statusDot.state = StatusDotView.OFF
+                statusText.text = "The Dot is off"
+                show(noteAbove, null)
+                mainButton.text = "Turn on The Dot"
+                show(noteBelow, Phone.switchOnPath())
+                action = TURN_ON
             }
-            plan.doneStop >= 0 -> {
-                autoBox.addView(
-                    text(
-                        "Plan complete: ${plan.doneDays} days. You finished at every " +
-                            "${Growth.swipesPerStep(plan.doneStop)} swipes. Keep it, or change it below.",
-                        14f, white, topDp = 8,
-                    ),
-                )
-                autoBox.addView(
-                    outlinedButton("Done") {
-                        AutoDot.dismissDone(this)
-                        refresh()
-                    },
-                )
+            !running -> {
+                // Switched on in settings, but the phone (or a battery saver) has stopped it.
+                statusDot.state = StatusDotView.OFF
+                statusText.text = "The Dot has stopped"
+                show(noteAbove, null)
+                mainButton.text = "Open Accessibility settings"
+                show(noteBelow, "Your phone stopped it. Switch it off and on again there, or tap ? for help.")
+                action = OPEN_SETTINGS
+            }
+            paused -> {
+                statusDot.state = StatusDotView.PAUSED
+                statusText.text = "The Dot is paused"
+                val until = AutoDot.pausedUntil(this)
+                if (AutoDot.pausedUntilResumed(this)) {
+                    show(noteAbove, "Paused until you resume it.")
+                } else {
+                    show(noteAbove, "Paused until ${whenText(until)}. It comes back on by itself.")
+                    statusText.postDelayed(pauseEnds, (until - System.currentTimeMillis() + 500L).coerceAtLeast(500L))
+                }
+                mainButton.text = "Resume now"
+                show(noteBelow, null)
+                action = RESUME
             }
             else -> {
-                autoBox.addView(
-                    text(
-                        "Let The Dot get stricter by itself, a little at a time. " +
-                            "It only steps up after a good day.",
-                        14f, white, topDp = 8,
-                    ),
-                )
-                var chosen = AutoDot.PLANS[0]
-                autoBox.addView(
-                    RadioGroup(this).apply {
-                        orientation = RadioGroup.VERTICAL
-                        AutoDot.PLANS.forEachIndexed { i, days ->
-                            addView(radio(AutoDot.PLAN_LABELS[i], i == 0) { chosen = days })
-                        }
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        ).apply { topMargin = dp(8) }
-                    },
-                )
-                autoBox.addView(outlinedButton("Start Auto Dot") { confirmStartPlan(chosen) })
+                statusDot.state = StatusDotView.ON
+                statusText.text = "The Dot is on"
+                show(noteAbove, null)
+                mainButton.text = "Pause the dot"
+                show(noteBelow, "To switch it off, tap ? for the steps.")
+                action = PAUSE
             }
         }
+        mainButton.contentDescription = mainButton.text
+    }
 
-        // Friction slider: locked while a plan runs.
-        val stopNow = AutoDot.effectiveStop(this)
-        seekBar.progress = stopNow
-        preview.intensity = stopNow
-        seekBar.isEnabled = !plan.active
-        seekBar.alpha = if (plan.active) 0.35f else 1f
-        lockNote.visibility = if (plan.active) View.VISIBLE else View.GONE
+    private fun show(view: TextView, value: String?) {
+        view.visibility = if (value == null) View.GONE else View.VISIBLE
+        if (value != null) view.text = value
     }
 
     private fun showEnding() {
-        endingNote.text = Ending.description(endingNow, Prefs.isLite(this))
+        endingNote.text = Ending.DESCRIPTIONS[endingNow]
         cooldownRow.visibility = if (endingNow == Ending.COOLDOWN) View.VISIBLE else View.GONE
     }
 
-    // ---------------------------------------------------------------- Full / Lite
-
-    private fun switchMode(mode: Int) {
-        if (mode == Prefs.mode(this)) return
-        Prefs.setMode(this, mode)
-        if (mode == Prefs.MODE_FULL) {
-            Prefs.setLiteOn(this, false)
-            Lite.stop(this)
-        }
-        pendingLite = false
-        refresh()
-    }
-
-    /** The main button in Lite mode: turn on (with the steps), start again, or turn off. */
-    private fun liteButton() {
-        val wanted = Prefs.liteOn(this)
-        when {
-            wanted && Lite.ready(this) && LiteService.running -> {
-                Prefs.setLiteOn(this, false)
-                Lite.stop(this)
+    private fun onMainButton() {
+        when (action) {
+            TURN_ON -> showAccessibilityDialog()
+            OPEN_SETTINGS -> openAccessibilitySettings()
+            PAUSE -> showPauseOptions()
+            RESUME -> {
+                AutoDot.resume(this)
                 refresh()
-                status.postDelayed({ refresh() }, 600L)
-            }
-            !wanted -> showLiteDisclosure()
-            else -> {
-                pendingLite = true
-                continueLite()
             }
         }
     }
 
-    /** The next Lite step: usage access, then display over other apps, then start. */
-    private fun continueLite() {
-        when {
-            !Lite.hasUsageAccess(this) -> {
-                pendingLite = true
-                askedFor = "usage"
-                openSettings(Lite.usageAccessIntent(this), Lite.usageAccessListIntent())
-            }
-            !Lite.canDraw(this) -> {
-                pendingLite = true
-                askedFor = "overlay"
-                openSettings(Lite.overlayIntent(this), null)
-            }
-            else -> {
-                pendingLite = false
-                askedFor = ""
-                askForNotifications()
-                Prefs.setLiteOn(this, true)
-                Lite.startIfWanted(this)
-                refresh()
-                status.postDelayed({ refresh() }, 600L)
-            }
+    private fun toggleTheme() {
+        Prefs.setTheme(this, if (ui.c.dark) Prefs.THEME_LIGHT else Prefs.THEME_DARK)
+        recreate()
+    }
+
+    // ---------------------------------------------------------------- dialogs
+
+    /**
+     * Google Play requires this explanation, and a clear "yes", before anyone is sent
+     * to switch on an Accessibility service that isn't an accessibility tool.
+     * Back (or a tap outside) cancels.
+     */
+    private fun showAccessibilityDialog() {
+        ui.showDialog { body, dialog ->
+            body.addView(ui.text("How The Dot uses Accessibility", 16f, bold = true))
+            body.addView(
+                ui.iconLine(
+                    R.drawable.ic_swipe,
+                    "The Dot uses Accessibility only to know which app is open and when you scroll, so the dot can grow.",
+                    topDp = 16,
+                ),
+            )
+            body.addView(
+                ui.iconLine(
+                    R.drawable.ic_shield,
+                    "It never reads your screen, never goes online, and collects no data.",
+                    topDp = 14,
+                ),
+            )
+            val menu = Phone.detect().accessibilityMenu
+            body.addView(ui.text("Next: $menu \u203A The Dot \u203A On", 13f, ui.c.muted, topDp = 20))
+            body.addView(
+                ui.button("Agree and continue", topDp = 12) {
+                    dialog.dismiss()
+                    openAccessibilitySettings()
+                },
+            )
         }
     }
 
-    private fun openSettings(intent: Intent, fallback: Intent?) {
-        try {
-            startActivity(intent)
-        } catch (e: Exception) {
-            if (fallback != null) {
-                try {
-                    startActivity(fallback)
-                } catch (e2: Exception) {
-                    pendingLite = false
-                }
-            } else {
-                pendingLite = false
+    private fun showPauseOptions() {
+        ui.showDialog { body, dialog ->
+            body.addView(ui.text("Pause the dot", 16f, bold = true))
+            body.addView(ui.text("For how long?", 13f, ui.c.muted, topDp = 6))
+            body.addView(ui.space(8))
+            AutoDot.PAUSE_OPTIONS.forEachIndexed { i, length ->
+                body.addView(
+                    ui.text(AutoDot.PAUSE_LABELS[i], 16f).apply {
+                        setPadding(0, ui.dp(13), 0, ui.dp(13))
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener {
+                            AutoDot.pause(this@MainActivity, length)
+                            dialog.dismiss()
+                            refresh()
+                        }
+                    },
+                )
             }
+            body.addView(
+                ui.text("CANCEL", 13f, ui.c.muted, topDp = 4).apply {
+                    gravity = Gravity.END
+                    letterSpacing = 0.04f
+                    setPadding(0, ui.dp(10), 0, 0)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { dialog.dismiss() }
+                },
+            )
         }
     }
 
-    /** Android 13+: ask once to show Lite mode's notification. It works either way. */
-    private fun askForNotifications() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) return
-        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
-    }
-
-    private fun showLiteDisclosure() {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Lite mode")
-            .setMessage(
-                "Lite mode doesn't use Accessibility. It asks for two permissions instead:\n\n" +
-                    "\u2022 Usage access: to know which app is open, so the dot shows only in the apps you choose\n" +
-                    "\u2022 Display over other apps: to draw the dot on top of that app\n\n" +
-                    "It also notices when your finger touches the screen outside the dot, but not " +
-                    "where you touched or what you touched. Android shows a small notification " +
-                    "while Lite mode is on.\n\n" +
-                    "Nothing is collected or shared, and nothing leaves your phone.\n\n" +
-                    "Tap Agree, then find The Dot in each list and allow it.",
-            )
-            .setPositiveButton("Agree") { _, _ ->
-                pendingLite = true
-                continueLite()
-            }
-            .setNegativeButton("No thanks", null)
-            .show()
-    }
-
-    private fun confirmPause() {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Pause the dot for 24 hours?")
-            .setMessage(
-                "The dot stays away until ${whenText(System.currentTimeMillis() + AutoDot.PAUSE_MS)}, " +
-                    "then comes back by itself. If you're on an Auto Dot plan, today won't " +
-                    "count as a good day.",
-            )
-            .setPositiveButton("Pause") { _, _ ->
-                AutoDot.pause(this)
-                refresh()
-            }
-            .setNegativeButton("Keep it on", null)
-            .show()
-    }
-
-    private fun confirmStartPlan(days: Int) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Start a $days-day plan?")
-            .setMessage(
-                "The dot starts gentle and gets stricter by itself, but only after a good " +
-                    "day. The Friction slider locks while the plan runs. You can pause the " +
-                    "dot for 24 hours, or stop the plan, any time.",
-            )
-            .setPositiveButton("Start") { _, _ ->
-                AutoDot.start(this, days)
-                refresh()
-            }
-            .setNegativeButton("Not now", null)
-            .show()
-    }
-
-    private fun confirmStopPlan() {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Stop Auto Dot?")
-            .setMessage(
-                "Your progress so far ends here. The Friction slider unlocks at the level " +
-                    "you've reached.",
-            )
-            .setPositiveButton("Stop plan") { _, _ ->
-                AutoDot.stop(this)
-                refresh()
-            }
-            .setNegativeButton("Keep going", null)
-            .show()
-    }
-
-    /** "3:40 pm today" or "3:40 pm tomorrow". */
-    private fun whenText(millis: Long): String {
-        if (millis <= 0L) return ""
-        val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(millis))
-        val day = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-        return if (day == java.time.LocalDate.now()) "$time today" else "$time tomorrow"
-    }
-
-    private fun showDisclosure() {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("The Dot uses Accessibility")
-            .setMessage(
-                "The Dot uses Android's Accessibility Service API. It is not an " +
-                    "accessibility tool. It uses this API only to:\n\n" +
-                    "• know which app is open, so the dot shows only in the apps you choose\n" +
-                    "• know when that app scrolls, to count your swipes and grow the dot\n" +
-                    "• draw the dot on top of that app and let you drag it\n\n" +
-                    "It also notices when your finger touches the screen outside the dot, " +
-                    "but not where you touched or what you touched.\n\n" +
-                    "The Dot never reads what is on your screen and never taps or types for " +
-                    "you. Nothing is collected or shared, and nothing leaves your phone. The " +
-                    "app has no internet access. The only things it keeps are your settings " +
-                    "and, if you use Auto Dot, your plan's progress.\n\n" +
-                    "Tap Agree, then switch on The Dot on the next screen.",
-            )
-            .setPositiveButton("Agree") { _, _ -> openAccessibilitySettings() }
-            .setNegativeButton("No thanks", null)
-            .show()
-    }
+    // ---------------------------------------------------------------- Accessibility
 
     private fun openAccessibilitySettings() {
-        startActivity(
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        try {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 
     /**
@@ -626,61 +369,17 @@ class MainActivity : Activity() {
         return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
     }
 
-    // ---------------------------------------------------------------- helpers
-
-    /** A white radio button; onPick runs when it becomes selected. */
-    private fun radio(label: String, checked: Boolean, onPick: () -> Unit): RadioButton =
-        RadioButton(this).apply {
-            id = View.generateViewId()
-            text = label
-            textSize = 15f
-            typeface = fontRegular
-            setTextColor(white)
-            buttonTintList = ColorStateList.valueOf(white)
-            setPadding(dp(6), dp(8), dp(12), dp(8))
-            isChecked = checked
-            setOnCheckedChangeListener { _, on -> if (on) onPick() }
-        }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun text(
-        value: String,
-        sizeSp: Float,
-        color: Int,
-        topDp: Int = 0,
-        bold: Boolean = false,
-    ): TextView = TextView(this).apply {
-        text = value
-        textSize = sizeSp
-        setTextColor(color)
-        typeface = if (bold) fontBold else fontRegular
-        if (bold && sizeSp >= 24f) letterSpacing = -0.02f
-        if (sizeSp <= 12f && value == value.uppercase()) letterSpacing = 0.08f
-        setLineSpacing(0f, 1.25f)
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = dp(topDp) }
+    /** "1:45 pm", or "1:45 am tomorrow". */
+    private fun whenText(millis: Long): String {
+        val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(millis))
+        val day = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        return if (day == java.time.LocalDate.now()) time else "$time tomorrow"
     }
 
-    /** The Dot's button: a white dot fills it from the corner when tapped (see DotButton). */
-    private fun outlinedButton(label: String, onClick: () -> Unit): TextView =
-        DotButton(this).apply {
-            text = label
-            textSize = 15f
-            typeface = fontRegular
-            setTextColor(white)
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GradientDrawable().apply {
-                setStroke(dp(1), white)
-                cornerRadius = dp(2).toFloat()
-            }
-            onTap(onClick)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(16) }
-        }
+    companion object {
+        private const val TURN_ON = 0
+        private const val OPEN_SETTINGS = 1
+        private const val PAUSE = 2
+        private const val RESUME = 3
+    }
 }

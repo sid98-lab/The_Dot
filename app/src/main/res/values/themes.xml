@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FF0B0B0B</color>
+    <!-- Light by default; values-night holds the dark version. The app recolours
+         itself in code too, because you can pick light or dark inside The Dot. -->
+    <color name="bg">#FFF7F7F5</color>
     <color name="icon_bg">#FFEDEDED</color>
 
-    <style name="Theme.TheDot" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.TheDot" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:colorAccent">#FFFFFFFF</item>
+        <item name="android:colorAccent">#FF0B0B0B</item>
     </style>
 </resources>

@@ -31,6 +31,14 @@ class DotButton(context: Context) : TextView(context) {
 
     private var animator: ValueAnimator? = null
 
+    /** The dot's colour (the text colour of the theme). */
+    var fillColor: Int
+        get() = fillPaint.color
+        set(value) { fillPaint.color = value; invalidate() }
+
+    /** The label's colour where the dot has covered it (the background colour). */
+    var inkColor: Int = Color.BLACK
+
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         style = Paint.Style.FILL
@@ -123,12 +131,12 @@ class DotButton(context: Context) : TextView(context) {
         canvas.clipPath(circle)
         canvas.drawPaint(fillPaint)
 
-        // The same label again, in black, only where the dot has reached.
+        // The same label again, in the background colour, only where the dot has reached.
         val textLayout = layout
         if (textLayout != null) {
             val p = paint
             val white = p.color
-            p.color = Color.BLACK
+            p.color = inkColor
             val boxTop = extendedPaddingTop
             val boxH = h - boxTop - extendedPaddingBottom
             val dy = if ((gravity and Gravity.VERTICAL_GRAVITY_MASK) == Gravity.CENTER_VERTICAL) {

@@ -3,54 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Dot - Privacy Policy</title>
+<title>The Dot - Privacy policy</title>
 <style>
-  body { background: #0b0b0b; color: #e8e8e8; font: 16px/1.6 "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; margin: 0; }
-  main { max-width: 680px; margin: 0 auto; padding: 56px 24px 80px; }
-  h1 { font-size: 28px; margin: 0 0 4px; }
-  h2 { font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: #8a8a8a; margin: 40px 0 8px; }
-  p, li { color: #d0d0d0; }
-  .muted { color: #8a8a8a; font-size: 14px; }
-  a { color: #fff; }
+  :root { color-scheme: light dark; --bg: #f7f7f5; --text: #0b0b0b; --muted: #6e6e6e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0b0b; --text: #ffffff; --muted: #8a8a8a; } }
+  body { background: var(--bg); color: var(--text); font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; }
+  main { max-width: 640px; margin: 0 auto; padding: 56px 24px 80px; }
+  h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; }
+  h2 { font-size: 17px; font-weight: 600; margin: 32px 0 6px; }
+  p, li { color: var(--muted); margin: 0 0 8px; }
+  ul { padding-left: 22px; margin: 0 0 8px; }
+  .meta { font-size: 14px; margin-bottom: 20px; }
+  a { color: var(--text); }
 </style>
 </head>
 <body>
 <main>
-  <h1>The Dot</h1>
-  <p class="muted">Privacy policy &middot; Last updated 23 December 2026</p>
+  <h1>Privacy policy</h1>
+  <p class="meta">The Dot &middot; Made by SidLab &middot; Last updated 24 December 2026</p>
 
-  <p>The Dot is an Android app made by SidLab. It puts a small black dot over the apps you choose. The dot grows as you swipe, until the screen goes black. This policy explains what the app can see and what it does with it.</p>
-
-  <h2>The short version</h2>
-  <p>The Dot does not collect, store on a server, sell or share any personal data. It has no internet access, so nothing can leave your phone.</p>
+  <p>The Dot puts a small black dot over the apps you choose. It grows as you scroll, until the screen goes black. In short: it doesn't collect, sell or share any personal data, and it has no internet access, so nothing can leave your phone.</p>
 
   <h2>Accessibility Service</h2>
-  <p>The Dot uses Android's Accessibility Service API. It is not an accessibility tool. It uses this API only to:</p>
+  <p>The Dot uses Android's Accessibility Service API. It is not an accessibility tool. It uses it only to:</p>
   <ul>
-    <li>know which app is open, so the dot appears only in the apps you choose,</li>
-    <li>know when that app scrolls, to count your swipes and grow the dot,</li>
-    <li>draw the dot on top of that app and let you drag it.</li>
+    <li>know which app is open, so the dot appears only in the apps you choose</li>
+    <li>know when that app scrolls, so the dot can grow</li>
+    <li>draw the dot on top of that app and let you drag it</li>
   </ul>
-  <p>The dot also notices when your finger touches the screen outside the dot, but not where you touched or what you touched.</p>
-  <p>The Dot never reads the text, images or anything else shown on your screen. It never taps, types or takes any action for you. You switch the service on yourself in Android's Accessibility settings, after The Dot explains this to you, and you can switch it off there at any time.</p>
-
-  <h2>Lite mode</h2>
-  <p>Instead of Accessibility, you can choose Lite mode. It uses two Android permissions: <strong>Usage access</strong>, only to know which app is open, so the dot shows only in the apps you choose; and <strong>Display over other apps</strong>, to draw the dot on top of that app. It also notices that your finger touched the screen outside the dot, but not where or what you touched. While Lite mode is on, Android shows a small notification saying The Dot is running. You can turn Lite mode off inside The Dot, or remove either permission in Android's settings, at any time.</p>
+  <p>It also notices when your finger touches the screen outside the dot, but not where or what you touched. It never reads the text, images or anything else on your screen, and never taps, types or acts for you. You switch it on yourself in Android's Accessibility settings, after The Dot explains it, and can switch it off there at any time.</p>
 
   <h2>No third parties</h2>
-  <p>The Dot has no ads, no analytics, no account and no third-party code (SDKs). No one else receives anything from the app.</p>
+  <p>No ads, no analytics, no account and no third-party code. No one else receives anything from the app.</p>
 
-  <h2>What stays on your phone, and deleting it</h2>
-  <p>The Dot keeps a few small settings on your phone: which apps it watches, the friction level (how fast the dot grows), the ending you chose, and whether the dot is paused. If you use Auto Dot, it also keeps your plan's progress: the day you started, your current level, which days were good, and how many times the screen went black today. None of this leaves your phone. It is deleted when you clear The Dot's storage in Android settings or uninstall the app. There is nothing stored anywhere else to delete.</p>
+  <h2>What stays on your phone</h2>
+  <p>A few small settings: which apps it watches, the Friction level, what happens when it's full, whether the dot is paused, and light or dark. None of it leaves your phone. Clear The Dot's storage or uninstall the app and it's gone. There's nothing stored anywhere else.</p>
 
   <h2>Your choices</h2>
-  <p>You can switch The Dot off at any time in Settings &gt; Accessibility (or, in Lite mode, inside The Dot), or untick the apps it watches inside The Dot. Uninstalling the app removes it completely.</p>
+  <p>Switch The Dot off at any time in Accessibility settings, untick the apps it watches, or uninstall it to remove it completely.</p>
 
   <h2>Children</h2>
   <p>The Dot is not directed at children under 13.</p>
 
   <h2>Changes</h2>
-  <p>If this policy changes, the new version will be posted on this page with a new date.</p>
+  <p>If this policy changes, the new version will appear here and in the app, with a new date.</p>
 
   <h2>Contact</h2>
   <p>Questions: <a href="mailto:sibisiddharthpnl@gmail.com">sibisiddharthpnl@gmail.com</a></p>

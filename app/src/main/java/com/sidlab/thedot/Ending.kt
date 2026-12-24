@@ -4,7 +4,7 @@ package com.sidlab.thedot
  * What happens once the dot has covered the screen. Three versions to compare
  * (an A/B/C test), chosen in settings:
  *
- *  SOFT      Black everywhere except the navigation bar. Leave the app for a short
+ *  SOFT      (shown as "Gentle") Black everywhere except the navigation bar. Leave the app for a short
  *            break (DotService.RESET_AWAY_MS) and the dot starts fresh.
  *  HARSH     The dot draws over everything from the start, navigation bar included.
  *            The way out is the power button: lock, unlock, and the dot starts
@@ -22,20 +22,13 @@ object Ending {
     const val COOLDOWN = 2
     const val DEFAULT = SOFT
 
-    val NAMES = listOf("Soft", "Harsh", "Cooldown")
+    val NAMES = listOf("Gentle", "Harsh", "Cooldown")
 
     val DESCRIPTIONS = listOf(
         "The screen goes black, but the navigation buttons stay. Close the app and take a short break to start fresh.",
         "The dot covers everything from the start, navigation buttons too. Once it's black, press the power button and unlock to start fresh.",
         "The screen goes black and stays black for the time you pick, even if you reopen the app.",
     )
-
-    /** Lite mode can't draw over the navigation buttons, so Harsh works a little differently there. */
-    const val HARSH_LITE =
-        "Once it's black, every watched app stays black until you press the power button and unlock. (Lite mode can't cover the navigation buttons.)"
-
-    fun description(ending: Int, lite: Boolean): String =
-        if (lite && ending == HARSH) HARSH_LITE else DESCRIPTIONS[ending]
 
     /** Cooldown lengths in seconds, with their labels. */
     val COOLDOWN_SECONDS = listOf(30, 60, 120, 180, 300)

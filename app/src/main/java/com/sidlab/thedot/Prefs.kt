@@ -2,7 +2,7 @@ package com.sidlab.thedot
 
 import android.content.Context
 
-/** Which apps The Dot watches. Instagram is on by default. */
+/** The Dot's settings, all kept on the phone: apps, Friction, ending, theme. */
 object Prefs {
 
     /** Package name to the name shown in the app. */
@@ -24,13 +24,23 @@ object Prefs {
         return prefs.getStringSet(KEY_TARGETS, DEFAULT)?.toSet() ?: DEFAULT
     }
 
-    /** Intensity slider stop: 0 = Gentle (grow every 32 swipes) ... 7 = Harsh (every 4). */
-    private const val KEY_INTENSITY = "intensity_stop" // new scale, so old saved values don't carry over
+    /** Friction stop: 0 = Gentle (grow every 28 swipes) ... 6 = Firm (every 4). */
+    private const val KEY_INTENSITY = "friction_stop"
+    // 1.0.0 had 8 stops (every 32 ... 4 swipes) saved under this key.
+    private const val KEY_OLD_INTENSITY = "intensity_stop"
 
-    fun intensity(context: Context): Int =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getInt(KEY_INTENSITY, Growth.DEFAULT_STOP)
-            .coerceIn(0, Growth.MAX_STOP)
+    fun intensity(context: Context): Int {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_INTENSITY) && prefs.contains(KEY_OLD_INTENSITY)) {
+            // Same number of swipes where it still exists; 32 becomes 28, the gentlest now.
+            val old = prefs.getInt(KEY_OLD_INTENSITY, Growth.DEFAULT_STOP + 1)
+            prefs.edit()
+                .putInt(KEY_INTENSITY, (old - 1).coerceIn(0, Growth.MAX_STOP))
+                .remove(KEY_OLD_INTENSITY)
+                .apply()
+        }
+        return prefs.getInt(KEY_INTENSITY, Growth.DEFAULT_STOP).coerceIn(0, Growth.MAX_STOP)
+    }
 
     fun setIntensity(context: Context, stop: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -76,29 +86,16 @@ object Prefs {
             .apply()
     }
 
-    /**
-     * How The Dot runs: FULL uses Accessibility (DotService), LITE uses Usage access
-     * plus "Display over other apps" (LiteService), so UPI and bank apps don't object.
-     */
-    const val MODE_FULL = 0
-    const val MODE_LITE = 1
-    private const val KEY_MODE = "mode"
-    private const val KEY_LITE_ON = "lite_on"
+    /** Light or dark. SYSTEM follows the phone's own setting until you pick one. */
+    const val THEME_SYSTEM = 0
+    const val THEME_DARK = 1
+    const val THEME_LIGHT = 2
+    private const val KEY_THEME = "theme"
 
-    fun mode(context: Context): Int =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_MODE, MODE_FULL)
+    fun theme(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_THEME, THEME_SYSTEM)
 
-    fun isLite(context: Context): Boolean = mode(context) == MODE_LITE
-
-    fun setMode(context: Context, mode: Int) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_MODE, mode).apply()
-    }
-
-    /** Lite mode switched on by the user (it starts again after a restart). */
-    fun liteOn(context: Context): Boolean =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_LITE_ON, false)
-
-    fun setLiteOn(context: Context, on: Boolean) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_LITE_ON, on).apply()
+    fun setTheme(context: Context, theme: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_THEME, theme).apply()
     }
 }

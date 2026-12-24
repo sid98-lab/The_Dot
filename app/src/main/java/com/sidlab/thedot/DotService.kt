@@ -145,11 +145,6 @@ class DotService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
-        // Lite mode is chosen: that engine draws the dot, so this one stays out of the way.
-        if (Prefs.isLite(this)) {
-            leave()
-            return
-        }
         val pkg = e.packageName?.toString() ?: return
         when (e.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onAppChanged(pkg, e.className?.toString())

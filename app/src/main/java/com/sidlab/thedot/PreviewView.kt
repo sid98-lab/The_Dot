@@ -40,6 +40,13 @@ class PreviewView(context: Context) : View(context) {
     private val screenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#EDEDED") }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
 
+    /** Phone outline and screen colours for the current theme. The dot stays black. */
+    fun setColors(frameColor: Int, screenColor: Int) {
+        framePaint.color = frameColor
+        screenPaint.color = screenColor
+        invalidate()
+    }
+
     private val frame = RectF()
     private val screen = RectF()
     private val clip = Path()

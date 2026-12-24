@@ -1,0 +1,239 @@
+package com.sidlab.thedot
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.SeekBar
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * The Dot's status, as a 12dp mark beside "The Dot is on":
+ * OFF = an empty ring, ON = a green dot, PAUSED = a yellow dot split like a pause sign.
+ */
+class StatusDotView(context: Context) : View(context) {
+
+    var state: Int = OFF
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var ringColor: Int = Color.WHITE
+    var onColor: Int = Color.GREEN
+    var pausedColor: Int = Color.YELLOW
+
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val oval = RectF()
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO // the words beside it say it
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val size = (12 * density).toInt()
+        setMeasuredDimension(size, size)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val r = minOf(w, h) / 2f
+        when (state) {
+            ON -> {
+                paint.style = Paint.Style.FILL
+                paint.color = onColor
+                canvas.drawCircle(w / 2f, h / 2f, r, paint)
+            }
+            PAUSED -> {
+                // Two half discs with a small gap between them.
+                val gap = 1.5f * density
+                paint.style = Paint.Style.FILL
+                paint.color = pausedColor
+                val rr = r - gap / 2f
+                oval.set(w / 2f - rr - gap / 2f, h / 2f - rr, w / 2f + rr - gap / 2f, h / 2f + rr)
+                canvas.drawArc(oval, 90f, 180f, true, paint)
+                oval.offset(gap, 0f)
+                canvas.drawArc(oval, 270f, 180f, true, paint)
+            }
+            else -> {
+                val stroke = 1.5f * density
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = stroke
+                paint.color = ringColor
+                canvas.drawCircle(w / 2f, h / 2f, r - stroke / 2f, paint)
+            }
+        }
+    }
+
+    companion object {
+        const val OFF = 0
+        const val ON = 1
+        const val PAUSED = 2
+    }
+}
+
+/**
+ * Friction: 7 equally spaced stops on a line, the chosen one larger. Gentle, Medium
+ * and Firm sit centred under the first, middle and last stops. Tap or drag to choose.
+ * TalkBack users can step it up and down like a slider.
+ */
+class FrictionStepper(context: Context) : View(context) {
+
+    val stops: Int = Growth.MAX_STOP + 1
+
+    var stop: Int = Growth.DEFAULT_STOP
+        set(value) {
+            field = value.coerceIn(0, stops - 1)
+            contentDescription = "Friction, ${describe(field)}"
+            invalidate()
+        }
+
+    /** Called when you pick a different stop. */
+    var onChange: ((Int) -> Unit)? = null
+
+    var activeColor: Int = Color.WHITE
+    var inactiveColor: Int = Color.DKGRAY
+    var labelColor: Int = Color.GRAY
+
+    private val density = resources.displayMetrics.density
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * density
+    }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12f * resources.displayMetrics.scaledDensity
+        textAlign = Paint.Align.CENTER
+    }
+
+    private val trackY get() = 12f * density
+
+    init {
+        isFocusable = true
+        isClickable = true
+        contentDescription = "Friction, ${describe(stop)}"
+    }
+
+    fun setTypeface(typeface: Typeface) {
+        labelPaint.typeface = typeface
+        invalidate()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        setMeasuredDimension(w, (52 * density).toInt())
+    }
+
+    /** Space at each end, so the labels centred under the end stops still fit. */
+    private fun inset(): Float = max(
+        12f * density,
+        max(labelPaint.measureText("Gentle"), labelPaint.measureText("Firm")) / 2f,
+    )
+
+    private fun x(i: Int): Float {
+        val l = inset()
+        val span = width - 2f * l
+        return l + span * i / (stops - 1)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val y = trackY
+        line.color = inactiveColor
+        canvas.drawLine(x(0), y, x(stops - 1), y, line)
+        if (stop > 0) {
+            line.color = activeColor
+            canvas.drawLine(x(0), y, x(stop), y, line)
+        }
+        for (i in 0 until stops) {
+            dot.color = if (i <= stop) activeColor else inactiveColor
+            canvas.drawCircle(x(i), y, (if (i == stop) 10f else 4f) * density, dot)
+        }
+        labelPaint.color = labelColor
+        val base = 30f * density - labelPaint.ascent()
+        canvas.drawText("Gentle", x(0), base, labelPaint)
+        canvas.drawText("Medium", (x(0) + x(stops - 1)) / 2f, base, labelPaint)
+        canvas.drawText("Firm", x(stops - 1), base, labelPaint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true) // don't let the page scroll away the drag
+                pick(event.x)
+            }
+            MotionEvent.ACTION_MOVE -> pick(event.x)
+            MotionEvent.ACTION_UP -> {
+                pick(event.x)
+                parent?.requestDisallowInterceptTouchEvent(false)
+                performClick()
+            }
+            MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    private fun pick(px: Float) {
+        val l = inset()
+        val step = (width - 2f * l) / (stops - 1)
+        if (step <= 0f) return
+        val i = ((px - l) / step).roundToInt().coerceIn(0, stops - 1)
+        choose(i)
+    }
+
+    private fun choose(target: Int) {
+        val i = target.coerceIn(0, stops - 1)
+        if (i == stop) return
+        stop = i
+        onChange?.invoke(i)
+        sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_SELECTED)
+    }
+
+    private fun describe(i: Int): String {
+        val name = when {
+            i == 0 -> "Gentle"
+            i == stops - 1 -> "Firm"
+            i == (stops - 1) / 2 -> "Medium"
+            abs(i - (stops - 1) / 2) == 1 && i < (stops - 1) / 2 -> "between Gentle and Medium"
+            i < (stops - 1) / 2 -> "near Gentle"
+            abs(i - (stops - 1) / 2) == 1 -> "between Medium and Firm"
+            else -> "near Firm"
+        }
+        return "$name, stop ${i + 1} of $stops"
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = SeekBar::class.java.name
+        if (stop > 0) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+        if (stop < stops - 1) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        when (action) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
+                choose(stop + 1)
+                return true
+            }
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
+                choose(stop - 1)
+                return true
+            }
+        }
+        return super.performAccessibilityAction(action, arguments)
+    }
+}

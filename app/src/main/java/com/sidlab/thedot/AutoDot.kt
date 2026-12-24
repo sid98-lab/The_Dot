@@ -14,8 +14,11 @@ import java.time.ZoneId
  *  - While a plan runs, the Friction slider is locked.
  *  - When the plan ends, the slider unlocks at the level reached.
  *
- * Pause dot: switches the dot off for 24 hours; it comes back by itself. A paused
- * day doesn't count as a good day.
+ * Auto Dot is hidden in 1.0.1 (ENABLED = false), kept for a later in-app purchase.
+ * While hidden it changes nothing: the dot uses your own Friction setting.
+ *
+ * Pause dot: switches the dot off for 15 minutes, 1 hour, 2 hours, or until you
+ * resume it. A paused day doesn't count as a good day.
  *
  * Everything here stays on the phone, in the app's own settings.
  */
@@ -27,12 +30,18 @@ object AutoDot {
     /** A day is good if the screen went black this many times or fewer. */
     const val GOOD_DAY_MAX_BLACKS = 1
 
-    const val PAUSE_MS = 24L * 60 * 60 * 1000
+    /** Off in 1.0.1: no plan UI, and plans have no effect. */
+    const val ENABLED = false
+
+    /** Pause lengths offered, in ms. UNTIL_RESUMED = until you tap Resume. */
+    const val UNTIL_RESUMED = Long.MAX_VALUE
+    val PAUSE_OPTIONS = listOf(15L * 60_000, 60L * 60_000, 120L * 60_000, UNTIL_RESUMED)
+    val PAUSE_LABELS = listOf("For 15 minutes", "For 1 hour", "For 2 hours", "Until I resume")
 
     private const val FILE = "the_dot_auto"
     private const val K_DAYS = "plan_days"           // 0 = no plan running
     private const val K_START = "plan_start_day"     // epoch day the plan started
-    private const val K_STOP = "plan_stop"           // current slider stop, 0..7
+    private const val K_STOP = "plan_stop"           // current Friction stop, 0..Growth.MAX_STOP
     private const val K_LAST = "plan_last_day"       // last day already added to history
     private const val K_HISTORY = "plan_history"     // one letter per finished day: G good, H held
     private const val K_BLACK_DAY = "black_day"      // the day black_count belongs to
@@ -101,12 +110,14 @@ object AutoDot {
 
     /** The slider stop the dot should use right now: the plan's, or the user's own. */
     fun effectiveStop(ctx: Context): Int {
+        if (!ENABLED) return Prefs.intensity(ctx)
         val s = state(ctx)
         return if (s.active) s.stop else Prefs.intensity(ctx)
     }
 
     /** Called each time the screen goes fully black. */
     fun recordBlack(ctx: Context) {
+        if (!ENABLED) return
         rollover(ctx)
         val p = prefs(ctx)
         val t = today()
@@ -156,10 +167,15 @@ object AutoDot {
 
     // ---------------------------------------------------------------- pause
 
-    fun pause(ctx: Context) {
+    /** Pause for [durationMs] (one of PAUSE_OPTIONS), or UNTIL_RESUMED. */
+    fun pause(ctx: Context, durationMs: Long) {
         val now = System.currentTimeMillis()
-        prefs(ctx).edit().putLong(K_PAUSE_FROM, now).putLong(K_PAUSE_UNTIL, now + PAUSE_MS).apply()
+        val until = if (durationMs == UNTIL_RESUMED) UNTIL_RESUMED else now + durationMs
+        prefs(ctx).edit().putLong(K_PAUSE_FROM, now).putLong(K_PAUSE_UNTIL, until).apply()
     }
+
+    /** Paused with no end time: only Resume brings it back. */
+    fun pausedUntilResumed(ctx: Context): Boolean = pausedUntil(ctx) == UNTIL_RESUMED
 
     fun resume(ctx: Context) {
         prefs(ctx).edit().putLong(K_PAUSE_UNTIL, System.currentTimeMillis()).apply()

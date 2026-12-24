@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 
 /**
  * The Dot's status, as a 12dp mark beside "The Dot is on":
- * OFF = an empty ring, ON = a green dot, PAUSED = a yellow dot split like a pause sign.
+ * OFF = an empty ring, ON = a green dot, PAUSED = two yellow half discs side by side.
  */
 class StatusDotView(context: Context) : View(context) {
 
@@ -55,15 +55,15 @@ class StatusDotView(context: Context) : View(context) {
                 canvas.drawCircle(w / 2f, h / 2f, r, paint)
             }
             PAUSED -> {
-                // Two half discs with a small gap between them.
-                val gap = 1.5f * density
+                // Two left half discs side by side, as in the Figma Status dot (State=Paused):
+                // the first fills the left half, the second the right half, both flat on the right.
                 paint.style = Paint.Style.FILL
                 paint.color = pausedColor
-                val rr = r - gap / 2f
-                oval.set(w / 2f - rr - gap / 2f, h / 2f - rr, w / 2f + rr - gap / 2f, h / 2f + rr)
+                val half = w / 2f
+                oval.set(0f, h / 2f - r, 2f * r, h / 2f + r)
                 canvas.drawArc(oval, 90f, 180f, true, paint)
-                oval.offset(gap, 0f)
-                canvas.drawArc(oval, 270f, 180f, true, paint)
+                oval.offset(half, 0f)
+                canvas.drawArc(oval, 90f, 180f, true, paint)
             }
             else -> {
                 val stroke = 1.5f * density

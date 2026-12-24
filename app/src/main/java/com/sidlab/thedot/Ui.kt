@@ -22,6 +22,7 @@ import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.min
@@ -191,11 +192,12 @@ class Ui(private val activity: Activity) {
             setTextColor(c.text)
             fillColor = c.text
             inkColor = c.bg
+            cornerRadius = dpf(8f)
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = GradientDrawable().apply {
                 setStroke(dp(1), c.text)
-                cornerRadius = dpf(2f)
+                cornerRadius = dpf(8f)
             }
             onTap(onClick)
             layoutParams = params(topDp)
@@ -209,8 +211,14 @@ class Ui(private val activity: Activity) {
             textSize = 15f
             typeface = regular
             setTextColor(c.text)
-            buttonTintList = ColorStateList.valueOf(c.text)
-            setPadding(dp(6), dp(8), dp(12), dp(8))
+            // A 20dp ring with a 10dp dot, 14dp from the label, 6dp in from the edge.
+            buttonDrawable = ChoiceMark.states(density, radio = true, ink = c.text, tick = c.bg)
+            background = null
+            setPadding(dp(14), dp(8), dp(12), dp(8))
+            layoutParams = RadioGroup.LayoutParams(
+                RadioGroup.LayoutParams.WRAP_CONTENT,
+                RadioGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(6) }
             isChecked = checked
             setOnCheckedChangeListener { _, on -> if (on) onPick() }
         }
@@ -221,9 +229,15 @@ class Ui(private val activity: Activity) {
             textSize = 16f
             typeface = regular
             setTextColor(c.text)
-            buttonTintList = ColorStateList.valueOf(c.text)
+            // A round 20dp box: a ring, or filled with a tick in the page colour.
+            buttonDrawable = ChoiceMark.states(density, radio = false, ink = c.text, tick = c.bg)
+            background = null
             isChecked = checked
-            setPadding(dp(8), dp(10), 0, dp(10))
+            setPadding(dp(16), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(8) }
             setOnCheckedChangeListener { _, on -> onChange(on) }
         }
 
@@ -235,12 +249,13 @@ class Ui(private val activity: Activity) {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
-    /** An icon with a 40dp tap area and no outline: Help, theme. */
-    fun iconButton(res: Int, description: String, onClick: () -> Unit): ImageView =
+    /** An icon with a 40dp tap area and no outline: Help (26dp icon), theme (24dp). */
+    fun iconButton(res: Int, description: String, iconDp: Int = 24, onClick: () -> Unit): ImageView =
         ImageView(activity).apply {
             setImageResource(res)
             imageTintList = ColorStateList.valueOf(c.text)
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            val inset = dp((40 - iconDp) / 2)
+            setPadding(inset, inset, inset, inset)
             layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
             contentDescription = description
             isClickable = true
@@ -288,7 +303,13 @@ class Ui(private val activity: Activity) {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 },
             )
-            addView(icon(R.drawable.ic_arrow_forward, 20, c.muted))
+            addView(text("\u2192", 16f, c.muted).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { marginStart = dp(12) }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            })
             layoutParams = params()
             isClickable = true
             isFocusable = true
@@ -317,7 +338,7 @@ class Ui(private val activity: Activity) {
             layoutParams = params(topDp)
             addView(
                 text("$number", 15f, c.muted).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(26), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    layoutParams = LinearLayout.LayoutParams(dp(28), LinearLayout.LayoutParams.WRAP_CONTENT)
                 },
             )
             addView(
@@ -376,15 +397,19 @@ class Ui(private val activity: Activity) {
      * A small dialog in the middle of the screen. The phone's Back button and a tap
      * outside close it, so it needs no Cancel button of its own.
      */
-    fun showDialog(build: (body: LinearLayout, dialog: Dialog) -> Unit): Dialog {
+    fun showDialog(
+        radiusDp: Float = 12f,
+        bottomDp: Int = 24,
+        build: (body: LinearLayout, dialog: Dialog) -> Unit,
+    ): Dialog {
         val dialog = Dialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val body = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(24), dp(24), dp(24))
+            setPadding(dp(24), dp(24), dp(24), dp(bottomDp))
             background = GradientDrawable().apply {
                 setColor(c.surface)
-                cornerRadius = dpf(12f)
+                cornerRadius = dpf(radiusDp)
             }
         }
         build(body, dialog)
@@ -437,7 +462,7 @@ class Ui(private val activity: Activity) {
         )
         val body = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(20), dp(24), dp(32))
+            setPadding(dp(24), dp(8), dp(24), dp(if (scrolls) 32 else 28))
         }
         build(body, dialog)
         if (scrolls) {
@@ -449,6 +474,16 @@ class Ui(private val activity: Activity) {
                     setVerticalScrollbarThumbDrawable(
                         GradientDrawable().apply {
                             setColor(c.muted)
+                            alpha = 204 // 80%
+                            cornerRadius = dpf(2f)
+                            setSize(dp(4), dp(40))
+                        },
+                    )
+                    // A faint track behind the thumb, so the full length reads as "there's more".
+                    setVerticalScrollbarTrackDrawable(
+                        GradientDrawable().apply {
+                            setColor(c.muted)
+                            alpha = 38 // 15%
                             cornerRadius = dpf(2f)
                             setSize(dp(4), dp(40))
                         },

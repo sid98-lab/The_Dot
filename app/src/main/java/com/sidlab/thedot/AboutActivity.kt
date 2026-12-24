@@ -58,15 +58,23 @@ class AboutActivity : Activity() {
             for (section in Policy.SECTIONS) {
                 body.addView(ui.text(section.heading, 16f, bold = true, topDp = 22))
                 section.lines.forEachIndexed { i, line ->
-                    val top = if (i == 0) 8 else 6
-                    if (line.startsWith("- ")) {
+                    val bullet = line.startsWith("- ")
+                    val afterBullet = i > 0 && section.lines[i - 1].startsWith("- ")
+                    // Spacing from the Figma sheet: 12 under a heading, 6 between bullets, 4 after them.
+                    val top = when {
+                        i == 0 -> 12
+                        !bullet && afterBullet -> 4
+                        else -> 6
+                    }
+                    if (bullet) {
                         body.addView(
                             LinearLayout(this).apply {
                                 orientation = LinearLayout.HORIZONTAL
                                 layoutParams = ui.params(top)
                                 addView(
                                     ui.text("\u2014", 14f, c.muted).apply {
-                                        layoutParams = LinearLayout.LayoutParams(ui.dp(24), LinearLayout.LayoutParams.WRAP_CONTENT)
+                                        layoutParams = LinearLayout.LayoutParams(ui.dp(14), LinearLayout.LayoutParams.WRAP_CONTENT)
+                                            .apply { marginEnd = ui.dp(10) }
                                     },
                                 )
                                 addView(

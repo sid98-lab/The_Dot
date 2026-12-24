@@ -62,8 +62,10 @@ class MainActivity : Activity() {
                     ) { toggleTheme() },
                 )
                 addView(
-                    ui.iconButton(R.drawable.ic_help, "Help") {
+                    ui.iconButton(R.drawable.ic_help, "Help", iconDp = 26) {
                         startActivity(Intent(this@MainActivity, HelpActivity::class.java))
+                    }.apply {
+                        layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)).apply { marginStart = ui.dp(4) }
                     },
                 )
             },
@@ -298,14 +300,14 @@ class MainActivity : Activity() {
     }
 
     private fun showPauseOptions() {
-        ui.showDialog { body, dialog ->
+        ui.showDialog(radiusDp = 8f, bottomDp = 12) { body, dialog ->
             body.addView(ui.text("Pause the dot", 16f, bold = true))
             body.addView(ui.text("For how long?", 13f, ui.c.muted, topDp = 6))
             body.addView(ui.space(8))
             AutoDot.PAUSE_OPTIONS.forEachIndexed { i, length ->
                 body.addView(
                     ui.text(AutoDot.PAUSE_LABELS[i], 16f).apply {
-                        setPadding(0, ui.dp(13), 0, ui.dp(13))
+                        setPadding(0, ui.dp(14), 0, ui.dp(14))
                         isClickable = true
                         isFocusable = true
                         setOnClickListener {
@@ -317,10 +319,9 @@ class MainActivity : Activity() {
                 )
             }
             body.addView(
-                ui.text("CANCEL", 13f, ui.c.muted, topDp = 4).apply {
+                ui.text("CANCEL", 14f, ui.c.muted, topDp = 4).apply {
                     gravity = Gravity.END
-                    letterSpacing = 0.04f
-                    setPadding(0, ui.dp(10), 0, 0)
+                    setPadding(0, ui.dp(12), 0, ui.dp(12))
                     isClickable = true
                     isFocusable = true
                     setOnClickListener { dialog.dismiss() }

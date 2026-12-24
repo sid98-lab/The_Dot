@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Outlined "battery_saver" (Apache License 2.0). Tinted in code. -->
+<!-- Material Symbols (Apache 2.0), exported from the Dot & Drop Figma file. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-    <group android:translateY="960">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M640-80v-120H520v-80h120v-120h80v120h120v80H720v120h-80Zm-280-80Zm-40 80q-17 0-28.5-11.5T280-120v-640q0-17 11.5-28.5T320-800h80v-80h160v80h80q17 0 28.5 11.5T680-760v280q-21 0-41 3.5T600-466v-254H360v560h94q8 23 19.5 43T501-80H320Z" />
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M16 22V19H13V17H16V14H18V17H21V19H18V22H16ZM8 22C7.71667 22 7.47917 21.9042 7.2875 21.7125C7.09583 21.5208 7 21.2833 7 21V5C7 4.71667 7.09583 4.47917 7.2875 4.2875C7.47917 4.09583 7.71667 4 8 4H10V2H14V4H16C16.2833 4 16.5208 4.09583 16.7125 4.2875C16.9042 4.47917 17 4.71667 17 5V12C16.65 12 16.3083 12.0292 15.975 12.0875C15.6417 12.1458 15.3167 12.2333 15 12.35V6H9V20H11.35C11.4833 20.3833 11.6458 20.7417 11.8375 21.075C12.0292 21.4083 12.2583 21.7167 12.525 22H8Z" />
 </vector>

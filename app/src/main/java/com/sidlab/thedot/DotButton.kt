@@ -38,6 +38,8 @@ class DotButton(context: Context) : TextView(context) {
 
     /** The label's colour where the dot has covered it (the background colour). */
     var inkColor: Int = Color.BLACK
+    /** Corner radius of the outline, in px; the press fill keeps inside it. */
+    var cornerRadius: Float = 0f
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -125,7 +127,15 @@ class DotButton(context: Context) : TextView(context) {
         val radius = hypot(w, h) * progress
 
         val save = canvas.save()
-        canvas.clipRect(0f, 0f, w, h)
+        // Stay inside the rounded outline.
+        val corner = cornerRadius
+        if (corner > 0f) {
+            circle.reset()
+            circle.addRoundRect(0f, 0f, w, h, corner, corner, Path.Direction.CW)
+            canvas.clipPath(circle)
+        } else {
+            canvas.clipRect(0f, 0f, w, h)
+        }
         circle.reset()
         circle.addCircle(w, h, radius, Path.Direction.CW)
         canvas.clipPath(circle)

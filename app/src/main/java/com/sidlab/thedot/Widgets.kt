@@ -237,3 +237,76 @@ class FrictionStepper(context: Context) : View(context) {
         return super.performAccessibilityAction(action, arguments)
     }
 }
+
+/**
+ * The round marks used by checkboxes and radio buttons, drawn like the Figma components.
+ * Checkbox: a ring, or a filled circle with a tick. Radio: a ring, with a dot when picked.
+ */
+class ChoiceMark(
+    private val density: Float,
+    private val radio: Boolean,
+    private val checked: Boolean,
+    private val ink: Int,
+    private val tick: Int,
+) : android.graphics.drawable.Drawable() {
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val size = (20 * density).toInt()
+
+    override fun getIntrinsicWidth(): Int = size
+    override fun getIntrinsicHeight(): Int = size
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val cx = b.exactCenterX()
+        val cy = b.exactCenterY()
+        val r = size / 2f
+        val stroke = 1.5f * density
+        if (!radio && checked) {
+            paint.style = Paint.Style.FILL
+            paint.color = ink
+            canvas.drawCircle(cx, cy, r, paint)
+            // The tick, 10 x 7 like the Figma vector.
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.75f * density
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = tick
+            val path = android.graphics.Path().apply {
+                moveTo(cx - 5f * density, cy + 0.2f * density)
+                lineTo(cx - 1.6f * density, cy + 3.5f * density)
+                lineTo(cx + 5f * density, cy - 3.5f * density)
+            }
+            canvas.drawPath(path, paint)
+            return
+        }
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = stroke
+        paint.color = ink
+        canvas.drawCircle(cx, cy, r - stroke / 2f, paint)
+        if (radio && checked) {
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(cx, cy, 5f * density, paint)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+        paint.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+
+    companion object {
+        /** A checked / unchecked pair for a CompoundButton. */
+        fun states(density: Float, radio: Boolean, ink: Int, tick: Int): android.graphics.drawable.StateListDrawable =
+            android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_checked), ChoiceMark(density, radio, true, ink, tick))
+                addState(intArrayOf(), ChoiceMark(density, radio, false, ink, tick))
+            }
+    }
+}

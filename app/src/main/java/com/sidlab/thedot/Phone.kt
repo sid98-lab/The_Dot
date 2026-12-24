@@ -30,7 +30,7 @@ object Phone {
                 batterySteps = listOf(
                     "Turn Autostart on.",
                     "Set Battery saver to \u201CNo restrictions\u201D.",
-                    "Lock The Dot in recent apps: open recents, hold The Dot, then tap the lock.",
+                    "Lock The Dot in recent apps: open recents and pull it down.",
                 ),
             )
             "samsung" in maker -> Brand(
@@ -39,7 +39,7 @@ object Phone {
                 batteryNote = "Samsung phones can put apps to sleep to save battery. These keep it running:",
                 batterySteps = listOf(
                     "Set Battery to \u201CUnrestricted\u201D.",
-                    "Check The Dot isn't in \u201CSleeping apps\u201D (Settings \u203A Battery \u203A Background usage limits).",
+                    "Check The Dot isn't in \u201CSleeping apps\u201D.",
                 ),
             )
             "vivo" in maker || "iqoo" in maker -> Brand(

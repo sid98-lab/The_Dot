@@ -97,7 +97,13 @@ class Ui(private val activity: Activity) {
             isVerticalScrollBarEnabled = false
             addView(column)
         }
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
+        screen(scroll)
+        return scroll
+    }
+
+    /** Puts [root] on screen, full height, clear of the status and navigation bars (onboarding). */
+    fun screen(root: View) {
+        root.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -112,9 +118,8 @@ class Ui(private val activity: Activity) {
             }
             insets
         }
-        activity.setContentView(scroll)
+        activity.setContentView(root)
         applyWindow()
-        return scroll
     }
 
     /** Background and system bar icons in the theme's colours. */

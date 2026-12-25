@@ -12,8 +12,8 @@ import android.view.View
  * A full-screen, see-through layer that draws:
  *  - the dot itself,
  *  - the grey ghost trail left behind while you drag it (your screen 3),
- *  - the whole screen in black once the dot has taken over (your screen 4), with a
- *    calm two-line message so nobody thinks their phone is broken.
+ *  - the whole screen in black once the dot has taken over, with a small white dot,
+ *    "Just relax.", a short line, and a big countdown to when it starts fresh.
  *
  * This layer never catches touches. Dragging is handled by a small invisible
  * "handle" window that sits on the dot (see DotService).
@@ -29,9 +29,10 @@ class DotView(context: Context) : View(context) {
     var pulse = 1f
         set(value) { field = value; invalidate() }
 
-    /** The calm message on the black screen. The note can have several lines. */
+    /** The black screen's words: title, a helper (can have several lines), and the countdown. */
     var title: String = Ending.TITLE
-    var note: String = Ending.note(Ending.SOFT)
+    var helper: String = Ending.HELPER
+    var countdown: String = ""
         set(value) { field = value; invalidate() }
 
     var fullBlack = false
@@ -50,13 +51,26 @@ class DotView(context: Context) : View(context) {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
         typeface = Fonts.inter(context, Fonts.SEMIBOLD)
-        textSize = sp(16f)
+        textSize = sp(28f)
+        letterSpacing = -0.02f
     }
-    private val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val helperPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#8A8A8A")
         textAlign = Paint.Align.CENTER
         typeface = Fonts.inter(context)
-        textSize = sp(13f)
+        textSize = sp(16f)
+    }
+    private val countdownPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = Fonts.inter(context, Fonts.SEMIBOLD)
+        textSize = sp(64f)
+        letterSpacing = -0.02f
+        fontFeatureSettings = "tnum" // digits the same width, so the timer doesn't wobble
+    }
+    private val whiteDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.FILL
     }
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -121,14 +135,35 @@ class DotView(context: Context) : View(context) {
             return
         }
         val alpha = (age.toFloat() / MESSAGE_FADE_MS).coerceIn(0f, 1f)
-        titlePaint.alpha = (alpha * 255).toInt()
-        notePaint.alpha = (alpha * 255).toInt()
+        val a = (alpha * 255).toInt()
+        titlePaint.alpha = a
+        helperPaint.alpha = a
+        countdownPaint.alpha = a
+        whiteDotPaint.alpha = a
+
+        // Stack, top to bottom: white dot, title, helper lines, countdown, centred as a block.
+        val dotR = sp(8f)
+        val gapDot = sp(28f)
+        val titleH = titlePaint.fontSpacing
+        val gapTitle = sp(12f)
+        val lines = helper.split('\n')
+        val lineH = sp(24f)
+        val gapHelper = sp(8f)
+        val countH = if (countdown.isEmpty()) 0f else countdownPaint.fontSpacing
+        val total = 2f * dotR + gapDot + titleH + gapTitle + lines.size * lineH + gapHelper + countH
         val x = width / 2f
-        val y = height / 2f
-        canvas.drawText(title, x, y - sp(6f), titlePaint)
-        note.split('\n').forEachIndexed { i, line ->
-            canvas.drawText(line, x, y + sp(18f) + i * sp(20f), notePaint)
+        var top = (height - total) / 2f
+
+        canvas.drawCircle(x, top + dotR, dotR, whiteDotPaint)
+        top += 2f * dotR + gapDot
+        canvas.drawText(title, x, top - titlePaint.ascent(), titlePaint)
+        top += titleH + gapTitle
+        lines.forEach { line ->
+            canvas.drawText(line, x, top + (lineH - helperPaint.descent() - helperPaint.ascent()) / 2f, helperPaint)
+            top += lineH
         }
+        top += gapHelper
+        if (countdown.isNotEmpty()) canvas.drawText(countdown, x, top - countdownPaint.ascent(), countdownPaint)
         if (alpha < 1f) postInvalidateOnAnimation()
     }
 

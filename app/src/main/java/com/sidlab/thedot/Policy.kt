@@ -38,8 +38,8 @@ object Policy {
         Section(
             "What stays on your phone",
             listOf(
-                "A few small settings: which apps it watches, the Friction level, what happens when " +
-                    "it's full, whether the dot is paused, and light or dark. None of it leaves your " +
+                "A few small settings: your apps, how fast the dot grows, your break time, whether " +
+                    "the dot is paused, and light or dark. None of it leaves your " +
                     "phone. Clear The Dot's storage or uninstall the app and it's gone. There's nothing " +
                     "stored anywhere else.",
             ),
@@ -47,7 +47,7 @@ object Policy {
         Section(
             "Your choices",
             listOf(
-                "Switch The Dot off at any time in Accessibility settings, untick the apps it watches, " +
+                "Switch The Dot off at any time in Accessibility settings, untick your apps, " +
                     "or uninstall it to remove it completely.",
             ),
         ),

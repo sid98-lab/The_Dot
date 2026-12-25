@@ -83,8 +83,8 @@ class StatusDotView(context: Context) : View(context) {
 }
 
 /**
- * Friction: 7 equally spaced stops on a line, the chosen one larger. Gentle, Medium
- * and Firm sit centred under the first, middle and last stops. Tap or drag to choose.
+ * How fast it grows: 7 equally spaced stops on a line, the chosen one larger. Slow,
+ * Medium and Fast sit centred under the first, middle and last stops. Tap or drag to choose.
  * TalkBack users can step it up and down like a slider.
  */
 class FrictionStepper(context: Context) : View(context) {
@@ -137,7 +137,7 @@ class FrictionStepper(context: Context) : View(context) {
     /** Space at each end, so the labels centred under the end stops still fit. */
     private fun inset(): Float = max(
         12f * density,
-        max(labelPaint.measureText("Gentle"), labelPaint.measureText("Firm")) / 2f,
+        max(labelPaint.measureText("Slow"), labelPaint.measureText("Fast")) / 2f,
     )
 
     private fun x(i: Int): Float {
@@ -160,12 +160,13 @@ class FrictionStepper(context: Context) : View(context) {
         }
         labelPaint.color = labelColor
         val base = 30f * density - labelPaint.ascent()
-        canvas.drawText("Gentle", x(0), base, labelPaint)
+        canvas.drawText("Slow", x(0), base, labelPaint)
         canvas.drawText("Medium", (x(0) + x(stops - 1)) / 2f, base, labelPaint)
-        canvas.drawText("Firm", x(stops - 1), base, labelPaint)
+        canvas.drawText("Fast", x(stops - 1), base, labelPaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isEnabled) return false // locked while the dot is paused
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true) // don't let the page scroll away the drag
@@ -205,13 +206,13 @@ class FrictionStepper(context: Context) : View(context) {
 
     private fun describe(i: Int): String {
         val name = when {
-            i == 0 -> "Gentle"
-            i == stops - 1 -> "Firm"
+            i == 0 -> "Slow"
+            i == stops - 1 -> "Fast"
             i == (stops - 1) / 2 -> "Medium"
-            abs(i - (stops - 1) / 2) == 1 && i < (stops - 1) / 2 -> "between Gentle and Medium"
-            i < (stops - 1) / 2 -> "near Gentle"
-            abs(i - (stops - 1) / 2) == 1 -> "between Medium and Firm"
-            else -> "near Firm"
+            abs(i - (stops - 1) / 2) == 1 && i < (stops - 1) / 2 -> "between Slow and Medium"
+            i < (stops - 1) / 2 -> "near Slow"
+            abs(i - (stops - 1) / 2) == 1 -> "between Medium and Fast"
+            else -> "near Fast"
         }
         return "$name, stop ${i + 1} of $stops"
     }
@@ -224,6 +225,7 @@ class FrictionStepper(context: Context) : View(context) {
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (!isEnabled) return super.performAccessibilityAction(action, arguments)
         when (action) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
                 choose(stop + 1)
@@ -308,5 +310,61 @@ class ChoiceMark(
                 addState(intArrayOf(android.R.attr.state_checked), ChoiceMark(density, radio, true, ink, tick))
                 addState(intArrayOf(), ChoiceMark(density, radio, false, ink, tick))
             }
+    }
+}
+
+/**
+ * Lays its children out in a row and moves to the next row when the screen is too
+ * narrow, so nothing gets cut off (Break time's 30s 45s 3m 5m on small phones).
+ */
+class WrapLayout(context: Context) : android.view.ViewGroup(context) {
+
+    var gapX = 0
+    var gapY = 0
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val maxW = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        var x = 0
+        var y = 0
+        var rowH = 0
+        var widest = 0
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == GONE) continue
+            measureChild(child, MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), heightMeasureSpec)
+            val w = child.measuredWidth
+            if (x > 0 && x + w > maxW) {
+                x = 0
+                y += rowH + gapY
+                rowH = 0
+            }
+            x += w + gapX
+            rowH = max(rowH, child.measuredHeight)
+            widest = max(widest, x - gapX)
+        }
+        val h = y + rowH + paddingTop + paddingBottom
+        val wMode = MeasureSpec.getMode(widthMeasureSpec)
+        val outW = if (wMode == MeasureSpec.EXACTLY) MeasureSpec.getSize(widthMeasureSpec) else widest + paddingLeft + paddingRight
+        setMeasuredDimension(outW, resolveSize(h, heightMeasureSpec))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val maxW = r - l - paddingLeft - paddingRight
+        var x = 0
+        var y = 0
+        var rowH = 0
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == GONE) continue
+            val w = child.measuredWidth
+            if (x > 0 && x + w > maxW) {
+                x = 0
+                y += rowH + gapY
+                rowH = 0
+            }
+            child.layout(paddingLeft + x, paddingTop + y, paddingLeft + x + w, paddingTop + y + child.measuredHeight)
+            x += w + gapX
+            rowH = max(rowH, child.measuredHeight)
+        }
     }
 }

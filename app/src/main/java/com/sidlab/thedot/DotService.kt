@@ -46,8 +46,8 @@ import kotlin.math.sqrt
  *    RESET_AWAY_MS and it's exactly as before (still black, if it was). Only a
  *    real break, away from the app for RESET_AWAY_MS or more, starts it fresh.
  *    So brushing the gesture bar or peeking at another app doesn't reset it.
- *  - Once it covers the screen, the chosen Ending decides what happens: Soft,
- *    Harsh or Cooldown (see Ending.kt).
+ *  - Once it covers the screen, Break time starts: black for the time you picked,
+ *    with a countdown (see Ending.kt).
  *
  * Safety first: when in doubt, the dot hides. Anything that isn't the watched app
  * (home screen, lock screen, notification shade, another app) hides it, and so
@@ -109,7 +109,7 @@ class DotService : AccessibilityService() {
                 endCooldown()
                 return
             }
-            dotView?.note = Ending.note(Ending.COOLDOWN, secondsLeft())
+            dotView?.countdown = Ending.clock(secondsLeft())
             ticker.postDelayed(this, 250L)
         }
     }
@@ -329,7 +329,7 @@ class DotService : AccessibilityService() {
         fullBlack = true
         diameter = coverDiameter() * 1.02f
         dotView?.let {
-            it.note = currentNote()
+            it.countdown = currentCountdown()
             it.fullBlack = true
         }
         removeHandle() // nothing left to drag
@@ -355,9 +355,8 @@ class DotService : AccessibilityService() {
         return ((left + 999L) / 1000L).toInt().coerceAtLeast(0)
     }
 
-    private fun currentNote(): String =
-        if (blackEnding == Ending.COOLDOWN) Ending.note(Ending.COOLDOWN, secondsLeft())
-        else Ending.note(blackEnding)
+    private fun currentCountdown(): String =
+        if (blackEnding == Ending.COOLDOWN && cooldownUntil > 0L) Ending.clock(secondsLeft()) else ""
 
     private fun resetDot() {
         growAnim?.cancel()
@@ -442,7 +441,7 @@ class DotService : AccessibilityService() {
         if (!safely { wm.addView(v, p) }) return
         dotView = v
         dotParams = p
-        v.note = currentNote()
+        v.countdown = currentCountdown()
         v.fullBlack = fullBlack
         applyDotWindowSize()
         syncView()

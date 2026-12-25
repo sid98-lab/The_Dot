@@ -1,16 +1,12 @@
 package com.sidlab.thedot
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.view.accessibility.AccessibilityManager
 import android.widget.LinearLayout
-import android.widget.RadioGroup
 import android.widget.TextView
 
 /**
@@ -26,9 +22,8 @@ class MainActivity : Activity() {
     private lateinit var noteBelow: TextView
     private lateinit var preview: PreviewView
     private lateinit var stepper: FrictionStepper
-    private lateinit var endingNote: TextView
-    private lateinit var cooldownRow: RadioGroup
-    private var endingNow = Ending.DEFAULT
+    private lateinit var lockedNote: TextView
+    private lateinit var controls: LinearLayout
     private var darkAtStart = false
 
     /** What the main button does right now. */
@@ -39,6 +34,12 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // First time: the three welcome screens switch everything on, then come back here.
+        if (!Prefs.onboarded(this)) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+            finish()
+            return
+        }
         ui = Ui(this)
         darkAtStart = ui.c.dark
         val c = ui.c
@@ -96,8 +97,17 @@ class MainActivity : Activity() {
         noteBelow = ui.text("", 13f, c.muted, topDp = 10)
         column.addView(noteBelow)
 
-        // Friction: the live preview and the 7-stop stepper.
-        column.addView(ui.label("FRICTION", 36))
+        // Everything below is locked while the dot is paused.
+        lockedNote = ui.text("Resume to change these.", 13f, c.muted, topDp = 36)
+        column.addView(lockedNote)
+        controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ui.params()
+        }
+        column.addView(controls)
+
+        // How fast it grows: the live preview and the 7-stop stepper.
+        controls.addView(ui.label("HOW FAST IT GROWS", 36))
         val stopNow = AutoDot.effectiveStop(this)
         preview = PreviewView(this).apply {
             setColors(c.text, c.screen)
@@ -107,7 +117,7 @@ class MainActivity : Activity() {
                 topMargin = ui.dp(16)
             }
         }
-        column.addView(preview)
+        controls.addView(preview)
         stepper = FrictionStepper(this).apply {
             activeColor = c.text
             inactiveColor = c.future
@@ -120,48 +130,38 @@ class MainActivity : Activity() {
             }
             layoutParams = ui.params(24)
         }
-        column.addView(stepper)
+        controls.addView(stepper)
 
-        // When it's full: Gentle, Harsh or Cooldown.
-        column.addView(ui.label("WHEN IT'S FULL", 36))
-        endingNow = Prefs.ending(this)
-        column.addView(
-            RadioGroup(this).apply {
-                orientation = RadioGroup.VERTICAL
+        // Break time: how long the screen stays black once the dot fills it.
+        controls.addView(ui.label("BREAK TIME", 36))
+        controls.addView(ui.text("When the screen goes fully black, it stays black for:", 13f, c.muted, topDp = 8))
+        val current = Prefs.cooldownSeconds(this)
+        val choices = ArrayList<android.widget.RadioButton>()
+        controls.addView(
+            WrapLayout(this).apply {
+                gapX = ui.dp(8)
+                setPadding(ui.dp(6), 0, 0, 0) // rings line up with the checkboxes' left edge, as in Figma
                 layoutParams = ui.params(4)
-                Ending.NAMES.forEachIndexed { ending, name ->
-                    addView(
-                        ui.radio(name, ending == endingNow) {
-                            Prefs.setEnding(this@MainActivity, ending)
-                            endingNow = ending
-                            showEnding()
-                        },
+                Ending.COOLDOWN_SECONDS.forEachIndexed { i, seconds ->
+                    val choice = ui.radio(Ending.COOLDOWN_LABELS[i], seconds == current) {
+                        Prefs.setCooldownSeconds(this@MainActivity, seconds)
+                        choices.forEachIndexed { j, other -> if (j != i) other.isChecked = false }
+                    }
+                    choice.layoutParams = android.view.ViewGroup.MarginLayoutParams(
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                     )
+                    choices.add(choice)
+                    addView(choice)
                 }
             },
         )
-        endingNote = ui.text("", 13f, c.muted, topDp = 4)
-        column.addView(endingNote)
-        cooldownRow = RadioGroup(this).apply {
-            orientation = RadioGroup.HORIZONTAL
-            layoutParams = ui.params(4)
-            val current = Prefs.cooldownSeconds(this@MainActivity)
-            Ending.COOLDOWN_SECONDS.forEachIndexed { i, seconds ->
-                addView(
-                    ui.radio(Ending.COOLDOWN_LABELS[i], seconds == current) {
-                        Prefs.setCooldownSeconds(this@MainActivity, seconds)
-                    },
-                )
-            }
-        }
-        column.addView(cooldownRow)
-        showEnding()
 
-        // Which apps it watches.
-        column.addView(ui.label("WATCH THESE APPS", 36))
+        // Your apps: where the dot appears.
+        controls.addView(ui.label("YOUR APPS", 36))
         val targets = Prefs.targets(this)
         for ((pkg, name) in Prefs.APPS) {
-            column.addView(ui.checkbox(name, pkg in targets) { on -> Prefs.setTarget(this, pkg, on) })
+            controls.addView(ui.checkbox(name, pkg in targets) { on -> Prefs.setTarget(this, pkg, on) })
         }
 
         column.addView(
@@ -176,6 +176,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::ui.isInitialized) return
         // The phone switched between dark and light while The Dot follows it.
         if (Palette.isDark(this) != darkAtStart) {
             recreate()
@@ -187,6 +188,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        if (!::ui.isInitialized) return
         statusText.removeCallbacks(pauseEnds)
     }
 
@@ -234,6 +236,7 @@ class MainActivity : Activity() {
                 action = PAUSE
             }
         }
+        lockControls(paused)
         mainButton.contentDescription = mainButton.text
     }
 
@@ -242,9 +245,20 @@ class MainActivity : Activity() {
         if (value != null) view.text = value
     }
 
-    private fun showEnding() {
-        endingNote.text = Ending.DESCRIPTIONS[endingNow]
-        cooldownRow.visibility = if (endingNow == Ending.COOLDOWN) View.VISIBLE else View.GONE
+    /** Paused: the settings below are greyed out and can't be changed until you resume. */
+    private fun lockControls(locked: Boolean) {
+        lockedNote.visibility = if (locked) View.VISIBLE else View.GONE
+        controls.alpha = if (locked) 0.35f else 1f
+        setEnabledDeep(controls, !locked)
+        controls.importantForAccessibility =
+            if (locked) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+    }
+
+    private fun setEnabledDeep(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) setEnabledDeep(view.getChildAt(i), enabled)
+        }
     }
 
     private fun onMainButton() {
@@ -332,36 +346,11 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- Accessibility
 
-    private fun openAccessibilitySettings() {
-        try {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-    }
+    private fun openAccessibilitySettings() = Access.openAccessibilitySettings(this)
 
-    /**
-     * Switched on in settings is not the same as running: some phones stop the
-     * service (after an update, or to save battery) while the switch still says on.
-     * Android only lists services it is actually running here.
-     */
-    private fun isServiceRunning(): Boolean {
-        val am = getSystemService(AccessibilityManager::class.java) ?: return false
-        return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any {
-            it.resolveInfo?.serviceInfo?.let { info ->
-                info.packageName == packageName && info.name == DotService::class.java.name
-            } == true
-        }
-    }
+    private fun isServiceRunning(): Boolean = Access.isRunning(this)
 
-    private fun isServiceOn(): Boolean {
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        val me = ComponentName(this, DotService::class.java)
-        return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
-    }
+    private fun isServiceOn(): Boolean = Access.isOn(this)
 
     /** "1:45 pm", or "1:45 am tomorrow". */
     private fun whenText(millis: Long): String {

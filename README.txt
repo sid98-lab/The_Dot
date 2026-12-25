@@ -4,15 +4,14 @@ Made by SidLab. Figma: Dot & Drop.
 WHAT IT DOES
 - Open Instagram (or another app you tick in The Dot) and a 12dp black dot appears
   near the bottom-right corner.
-- Every few swipes it jumps bigger; after 12 jumps the screen is black. The Friction
-  stepper in The Dot (7 stops, Gentle / Medium / Firm) sets how many swipes each jump
+- Every few swipes it jumps bigger; after 12 jumps the screen is black. The "How fast
+  it grows" stepper in The Dot (7 stops, Slow / Medium / Fast) sets how many swipes each jump
   takes: 28, 24, 20, 16, 12, 8 or 4 (new users start at Medium, 16). A small phone in
   settings previews it. No timer.
 - Drag it anywhere. It leaves a grey ghost trail and bounces when you drop it.
-- Keep doom scrolling and it covers everything: the whole screen goes black, and a
-  small message fades in: "Your phone is fine. The dot filled the screen." plus what to do.
-  "When it's full" picks the version: Gentle (navigation buttons stay), Harsh (covers the navigation bar too; press the power
-  button and unlock to start fresh) or Cooldown (black for a set time).
+- Keep doom scrolling and it covers everything: the whole screen goes black, with a
+  white dot, "Just relax." and a big countdown. Break time in The Dot picks how long it
+  stays black (30s, 45s, 3m or 5m); the navigation buttons stay.
   Going home, locking the phone or pulling down notifications always hides the dot.
   The navigation bar (Back / Home buttons or the gesture bar) is never covered.
 - Leave the app and the dot hides. Come back within 30 seconds and it's exactly as before;
@@ -30,8 +29,9 @@ RUN IT ON YOUR PHONE
    7 times. Then Settings > Developer options > turn on USB debugging.
 5. Plug the phone in with USB, allow debugging on the phone, pick your phone in the
    device menu at the top of Android Studio, and press the green Run button.
-6. The Dot opens on your phone. Tap "Turn on The Dot", then "Agree and continue",
-   find The Dot under Downloaded apps (Installed apps on Samsung), and switch it on.
+6. The Dot opens on its three welcome screens. On the second, tap "Agree and continue",
+   find The Dot under Downloaded apps (Installed apps on Samsung), switch it on and come
+   back. On the third, open battery settings for your phone, then Finish.
 7. Open Instagram and scroll.
 
 IF SOMETHING GOES WRONG
@@ -61,6 +61,6 @@ GOOGLE PLAY
   before Accessibility settings.
 - The store folder has the privacy policy page, the 512 px icon and the feature graphic.
 - Follow "The Dot: Play Store publishing guide" for the steps.
-- Each upload needs a higher versionCode (app/build.gradle.kts). 1.0.1 is versionCode 2.
+- Each upload needs a higher versionCode (app/build.gradle.kts). 1.0.1 is versionCode 3.
 - The full privacy policy is written into the app (Policy.kt). Keep it the same as
   store/privacy-policy.html, the page Google Play links to.

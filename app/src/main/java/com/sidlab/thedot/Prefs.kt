@@ -53,10 +53,9 @@ object Prefs {
     private const val KEY_ENDING = "ending"
     private const val KEY_COOLDOWN = "cooldown_seconds"
 
-    fun ending(context: Context): Int =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getInt(KEY_ENDING, Ending.DEFAULT)
-            .takeIf { it in Ending.SOFT..Ending.COOLDOWN } ?: Ending.DEFAULT
+    /** Only Break time is left (1.0.1); Gentle and Harsh users move to it. */
+    @Suppress("UNUSED_PARAMETER")
+    fun ending(context: Context): Int = Ending.COOLDOWN
 
     fun setEnding(context: Context, ending: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -65,10 +64,12 @@ object Prefs {
             .apply()
     }
 
-    fun cooldownSeconds(context: Context): Int =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    /** Break time, in seconds. A 1.0.0 choice that's gone (1m, 2m) moves to the nearest one. */
+    fun cooldownSeconds(context: Context): Int {
+        val saved = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .getInt(KEY_COOLDOWN, Ending.DEFAULT_COOLDOWN_SECONDS)
-            .takeIf { it in Ending.COOLDOWN_SECONDS } ?: Ending.DEFAULT_COOLDOWN_SECONDS
+        return Ending.COOLDOWN_SECONDS.minByOrNull { kotlin.math.abs(it - saved) } ?: Ending.DEFAULT_COOLDOWN_SECONDS
+    }
 
     fun setCooldownSeconds(context: Context, seconds: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -97,5 +98,27 @@ object Prefs {
 
     fun setTheme(context: Context, theme: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_THEME, theme).apply()
+    }
+
+    // ---------------------------------------------------------------- onboarding
+
+    private const val KEY_ONBOARDED = "onboarded"
+    private const val KEY_ONBOARD_STEP = "onboard_step"
+
+    /** The three welcome screens are done (or were skipped by an upgrade that's already set up). */
+    fun onboarded(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_ONBOARDED, false)
+
+    fun setOnboarded(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ONBOARDED, true).remove(KEY_ONBOARD_STEP).apply()
+    }
+
+    /** Which welcome screen to come back to, if the person left halfway. */
+    fun onboardStep(context: Context): Int =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_ONBOARD_STEP, 0)
+
+    fun setOnboardStep(context: Context, step: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_ONBOARD_STEP, step).apply()
     }
 }

@@ -1,54 +1,33 @@
 package com.sidlab.thedot
 
 /**
- * What happens once the dot has covered the screen. Three versions to compare
- * (an A/B/C test), chosen in settings:
+ * What happens once the dot has covered the screen: Break time.
  *
- *  SOFT      (shown as "Gentle") Black everywhere except the navigation bar. Leave the app for a short
- *            break (DotService.RESET_AWAY_MS) and the dot starts fresh.
- *  HARSH     The dot draws over everything from the start, navigation bar included.
- *            The way out is the power button: lock, unlock, and the dot starts
- *            fresh. (The hidden buttons and gestures still work underneath, as a
- *            safety net; some phones, like Xiaomi, keep their navigation bar on top.)
- *  COOLDOWN  Black except the navigation bar, and it stays black for a time you
- *            pick, counted from the moment it went black, even if you reopen the app.
+ * The screen goes black (the navigation buttons stay) and stays black for the time
+ * you pick in settings, counted from the moment it went black, even if you reopen
+ * the app. Then the dot starts small again.
  *
- * In every version the dot hides the moment you leave the app, lock the phone or
- * pull down the notification shade, so nobody is ever stuck behind a black screen.
+ * 1.0.0 also had Gentle and Harsh endings; they were removed in 1.0.1 because
+ * testers didn't know what "ending" meant, and Break time does Gentle's job. The
+ * HARSH / SOFT code paths in DotService are no longer reachable.
+ *
+ * The dot still hides the moment you leave the app, lock the phone or pull down
+ * the notification shade, so nobody is ever stuck behind a black screen.
  */
 object Ending {
     const val SOFT = 0
     const val HARSH = 1
     const val COOLDOWN = 2
-    const val DEFAULT = SOFT
+    const val DEFAULT = COOLDOWN
 
-    val NAMES = listOf("Gentle", "Harsh", "Cooldown")
-
-    val DESCRIPTIONS = listOf(
-        "The screen goes black, but the navigation buttons stay. Close the app and take a short break to start fresh.",
-        "The dot covers everything from the start, navigation buttons too. Once it's black, press the power button and unlock to start fresh.",
-        "The screen goes black and stays black for the time you pick, even if you reopen the app.",
-    )
-
-    /** Cooldown lengths in seconds, with their labels. */
-    val COOLDOWN_SECONDS = listOf(30, 60, 120, 180, 300)
-    val COOLDOWN_LABELS = listOf("30s", "1m", "2m", "3m", "5m")
+    /** Break time lengths in seconds, with their labels. */
+    val COOLDOWN_SECONDS = listOf(30, 45, 180, 300)
+    val COOLDOWN_LABELS = listOf("30s", "45s", "3m", "5m")
     const val DEFAULT_COOLDOWN_SECONDS = 30
 
-    // Black-screen copy: reassure, say what happened, say exactly what to do.
-    const val TITLE = "Your phone is fine."
-    private const val CAUSE = "The dot filled the screen."
-
-    /** The lines under TITLE on the black screen. */
-    fun note(ending: Int, secondsLeft: Int = 0): String {
-        val away = (DotService.RESET_AWAY_MS / 1000L).toInt()
-        val action = when (ending) {
-            HARSH -> "Press the power button, then unlock."
-            COOLDOWN -> "Back to normal in ${clock(secondsLeft)}."
-            else -> "Close the app for $away seconds to reset."
-        }
-        return "$CAUSE\n$action"
-    }
+    // The black screen: a white dot, then these lines, then a big countdown.
+    const val TITLE = "Just relax."
+    const val HELPER = "The dot filled the screen.\nIt starts fresh in"
 
     fun clock(seconds: Int): String {
         val s = seconds.coerceAtLeast(0)

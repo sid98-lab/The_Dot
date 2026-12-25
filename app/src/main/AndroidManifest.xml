@@ -25,7 +25,11 @@
             android:name=".HelpActivity"
             android:exported="false" />
 
-        <!-- Watches which app is open and when it scrolls, and draws the dot on top. -->
+        <activity
+            android:name=".OnboardingActivity"
+            android:exported="false" />
+
+        <!-- Knows which app is open and when it scrolls, and draws the dot on top. -->
         <service
             android:name=".DotService"
             android:exported="true"

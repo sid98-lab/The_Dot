@@ -88,8 +88,6 @@ class OnboardingActivity : Activity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
         }
-        column.addView(dots)
-
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
@@ -98,7 +96,17 @@ class OnboardingActivity : Activity() {
         }
         column.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        button = ui.button("", topDp = 16) { buttonAction() }
+        // The page dots sit just above the button, centred, so it reads as "next".
+        dots.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = ui.dp(16)
+        }
+        column.addView(dots)
+
+        button = ui.button("", topDp = 32) { buttonAction() }
         column.addView(button)
         link = ui.text("", 14f, c.muted, topDp = 4).apply {
             gravity = Gravity.CENTER
@@ -117,7 +125,10 @@ class OnboardingActivity : Activity() {
 
         reconnect = intent.getIntExtra(EXTRA_RECONNECT, 0)
         step = if (reconnect != 0) 1 else Prefs.onboardStep(this).coerceIn(0, LAST)
-        if (reconnect != 0) dots.visibility = View.GONE
+        if (reconnect != 0) {
+            dots.visibility = View.GONE
+            (button.layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(16)
+        }
         dots.select(step, animate = false)
         build(step)
         animateIn()
@@ -220,25 +231,26 @@ class OnboardingActivity : Activity() {
         }
     }
 
-    /** The art sits in the same 240dp box on every screen, so the titles line up. */
-    private fun artBox(art: View, widthDp: Int, heightDp: Int): FrameLayout =
+    /** The art fills the same 280dp box on every screen and centres itself, so the titles line up. */
+    private fun artBox(art: View): FrameLayout =
         FrameLayout(this).apply {
-            layoutParams = ui.params(24).apply { height = ui.dp(240) }
-            addView(art, FrameLayout.LayoutParams(ui.dp(widthDp), ui.dp(heightDp), Gravity.CENTER))
+            layoutParams = ui.params(16).apply { height = ui.dp(ART_DP) }
+            addView(art, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
 
     private fun buildIntro() {
         val c = ui.c
         content.addView(
             artBox(
-                PreviewView(this).apply {
-                    setColors(c.text, c.screen)
-                    intensity = Growth.MAX_STOP // the quickest loop, for a first look
+                StoryView(this).apply {
+                    frameColor = c.text
+                    screenColor = c.screen
+                    outsideDotColor = c.text
+                    feedColor = c.muted
                 },
-                112, 224,
             ),
         )
-        content.addView(ui.title("Meet The Dot", 32))
+        content.addView(ui.title("Meet The Dot", 24))
         content.addView(
             ui.text(
                 "A small black dot sits on the apps you scroll the most. The longer you scroll, " +
@@ -257,10 +269,11 @@ class OnboardingActivity : Activity() {
             offKnob = c.muted
             onTrack = c.statusOn
             onKnob = Color.WHITE
+            waveColor = c.text
         }
         switchArt = art
-        content.addView(artBox(art, 104, 56))
-        accessTitle = ui.title(accessTitleText(), 32)
+        content.addView(artBox(art))
+        accessTitle = ui.title(accessTitleText(), 24)
         content.addView(accessTitle)
         content.addView(
             ui.iconLine(
@@ -272,7 +285,7 @@ class OnboardingActivity : Activity() {
         content.addView(
             ui.iconLine(R.drawable.ic_shield, "It never reads your screen, never goes online, and collects no data.", topDp = 14),
         )
-        accessHint = ui.text(accessHintText(false), 13f, c.muted, topDp = 20)
+        accessHint = ui.text(accessHintText(false), 13f, c.text, topDp = 20, bold = true)
         content.addView(accessHint)
         accessDone = false
         refreshAccess(cameBack = false)
@@ -340,8 +353,8 @@ class OnboardingActivity : Activity() {
             doneColor = c.statusOn
         }
         batteryArt = art
-        content.addView(artBox(art, 160, 160))
-        content.addView(ui.title("Keep it running", 32))
+        content.addView(artBox(art))
+        content.addView(ui.title("Keep it running", 24))
         content.addView(ui.text(brand.batteryNote, 15f, c.muted, topDp = 12))
         brand.batterySteps.forEachIndexed { i, line -> content.addView(ui.step(i + 1, line, if (i == 0) 16 else 8)) }
         batteryStatus = ui.text("Battery saving is off for The Dot.", 13f, c.statusOn, topDp = 16)
@@ -384,11 +397,12 @@ class OnboardingActivity : Activity() {
         const val OFF = 1
         const val STOPPED = 2
         private const val LAST = 2
+        private const val ART_DP = 280
         private val EASE = PathInterpolator(0.4f, 0f, 0.2f, 1f)
     }
 }
 
-/** Three small dots at the top: where you are in the welcome screens. */
+/** Three small dots above the button: where you are in the welcome screens. */
 class PageDots(context: Context) : View(context) {
 
     var activeColor = Color.WHITE
@@ -439,8 +453,10 @@ class PageDots(context: Context) : View(context) {
 }
 
 /**
- * A big switch that flips itself on and off, showing what to do in Accessibility
- * settings. Once The Dot is on it turns green and stays on, with a tick.
+ * A big switch that flips itself on and off, showing what happens in Accessibility
+ * settings. It's a demonstration, not a control: waves ripple out from it each time
+ * it flips on, and the knob stretches as it slides. Once The Dot is on for real it
+ * turns green, stays on with a tick, and sends out one last green wave.
  */
 class SwitchArt(context: Context) : View(context) {
 
@@ -448,6 +464,7 @@ class SwitchArt(context: Context) : View(context) {
     var offKnob = Color.GRAY
     var onTrack = Color.GREEN
     var onKnob = Color.WHITE
+    var waveColor = Color.WHITE
 
     /** On for real: stop hinting, slide on and stay. */
     var done = false
@@ -457,7 +474,9 @@ class SwitchArt(context: Context) : View(context) {
             if (value) settleOn() else startHint()
         }
 
-    private var t = 0f // 0 = off, 1 = on
+    private var t = 0f        // 0 = off, 1 = on
+    private var speed = 0f    // how fast the knob moves, for the stretch
+    private var wave = -1f    // 0..1 while the waves ripple out, -1 when none
     private var anim: ValueAnimator? = null
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -478,20 +497,26 @@ class SwitchArt(context: Context) : View(context) {
         super.onDetachedFromWindow()
     }
 
-    /** Off, slide on, hold, slide off, again. */
+    /** Off, slide on (waves go out), hold, slide off, again. */
     private fun startHint() {
         anim?.cancel()
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 2600L
+            duration = 3000L
             repeatCount = ValueAnimator.INFINITE
+            interpolator = android.view.animation.LinearInterpolator()
             addUpdateListener {
                 val p = it.animatedValue as Float
+                val before = t
                 t = when {
-                    p < 0.30f -> 0f
-                    p < 0.45f -> ease((p - 0.30f) / 0.15f)
-                    p < 0.85f -> 1f
-                    else -> 1f - ease((p - 0.85f) / 0.15f)
+                    p < 0.25f -> 0f
+                    p < 0.38f -> ease((p - 0.25f) / 0.13f)
+                    p < 0.82f -> 1f
+                    p < 0.92f -> 1f - ease((p - 0.82f) / 0.10f)
+                    else -> 0f
                 }
+                speed = abs(t - before)
+                // The waves start as the knob arrives and take ~1.2 s to fade out.
+                wave = if (p in 0.36f..0.76f) (p - 0.36f) / 0.40f else -1f
                 invalidate()
             }
             start()
@@ -500,10 +525,14 @@ class SwitchArt(context: Context) : View(context) {
 
     private fun settleOn() {
         anim?.cancel()
-        anim = ValueAnimator.ofFloat(t, 1f).apply {
-            duration = 260L
+        val from = t
+        anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900L
             addUpdateListener {
-                t = it.animatedValue as Float
+                val p = it.animatedValue as Float
+                t = from + (1f - from) * ease(min(1f, p * 3f))
+                speed = 0f
+                wave = if (p < 1f) p else -1f
                 invalidate()
             }
             start()
@@ -513,19 +542,42 @@ class SwitchArt(context: Context) : View(context) {
     private fun ease(x: Float): Float = x * x * (3f - 2f * x)
 
     override fun onDraw(canvas: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
+        // The switch: 104 x 56, centred in the view.
+        val w = 104f * density
+        val h = 56f * density
+        val cx = width / 2f
+        val cy = height / 2f
+        val left = cx - w / 2f
+        val top = cy - h / 2f
         val r = h / 2f
-        rect.set(0f, 0f, w, h)
+
+        // Waves: two rings rippling out from the switch, one after the other.
+        if (wave >= 0f) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.5f * density
+            for (k in 0..1) {
+                val p = wave - k * 0.25f
+                if (p < 0f || p > 1f) continue
+                paint.color = if (done) onTrack else waveColor
+                paint.alpha = ((1f - p) * (1f - p) * 140).toInt()
+                canvas.drawCircle(cx, cy, w / 2f + p * 48f * density, paint)
+            }
+            paint.alpha = 255
+        }
+
+        rect.set(left, top, left + w, top + h)
         paint.style = Paint.Style.FILL
         paint.color = blend(offTrack, onTrack, t)
         canvas.drawRoundRect(rect, r, r, paint)
 
+        // The knob stretches sideways while it slides.
         val inset = 6f * density
         val kr = r - inset
-        val kx = inset + kr + t * (w - 2f * (inset + kr))
+        val stretch = min(1f, speed * 14f) * 10f * density
+        val kx = left + inset + kr + t * (w - 2f * (inset + kr))
         paint.color = blend(offKnob, onKnob, t)
-        canvas.drawCircle(kx, r, kr, paint)
+        rect.set(kx - kr - stretch / 2f, cy - kr, kx + kr + stretch / 2f, cy + kr)
+        canvas.drawRoundRect(rect, kr, kr, paint)
 
         if (done && t > 0.9f) {
             paint.style = Paint.Style.STROKE
@@ -535,9 +587,9 @@ class SwitchArt(context: Context) : View(context) {
             paint.color = onTrack
             val s = kr * 0.45f
             tick.reset()
-            tick.moveTo(kx - s, r + 0.05f * s)
-            tick.lineTo(kx - 0.3f * s, r + 0.7f * s)
-            tick.lineTo(kx + s, r - 0.6f * s)
+            tick.moveTo(kx - s, cy + 0.05f * s)
+            tick.lineTo(kx - 0.3f * s, cy + 0.7f * s)
+            tick.lineTo(kx + s, cy - 0.6f * s)
             canvas.drawPath(tick, paint)
         }
     }

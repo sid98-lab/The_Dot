@@ -38,9 +38,26 @@ object Access {
         }
     }
 
+    /**
+     * Opens Accessibility settings and asks Settings to point out The Dot: on Pixel-style
+     * Settings it scrolls to The Dot and flashes it. Each Settings entry is keyed by the
+     * service's name, which is what these extras pass. Phones whose Settings app
+     * doesn't support it (some Xiaomi and Samsung versions) just open Accessibility.
+     */
     fun openAccessibilitySettings(activity: Activity) {
-        open(activity, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        val key = ComponentName(activity, DotService::class.java).flattenToString()
+        val args = android.os.Bundle().apply { putString(EXTRA_FRAGMENT_ARG_KEY, key) }
+        open(
+            activity,
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .putExtra(EXTRA_FRAGMENT_ARG_KEY, key)
+                .putExtra(EXTRA_SHOW_FRAGMENT_ARGUMENTS, args),
+        )
     }
+
+    // Settings' own extra names for "highlight this entry".
+    private const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
+    private const val EXTRA_SHOW_FRAGMENT_ARGUMENTS = ":settings:show_fragment_args"
 
     /**
      * Android's own battery saving is off for The Dot ("Unrestricted"). Brand extras

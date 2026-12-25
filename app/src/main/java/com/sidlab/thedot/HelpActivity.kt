@@ -33,7 +33,7 @@ class HelpActivity : Activity() {
         column.addView(ui.step(1, "Tap the button below. It opens Accessibility.", 12))
         column.addView(ui.step(2, "Tap \u201C${brand.accessibilityMenu}\u201D, then \u201CThe Dot\u201D."))
         column.addView(ui.step(3, "Switch it on, or off."))
-        column.addView(ui.button("Open Accessibility settings") { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        column.addView(ui.button("Open Accessibility settings") { Access.openAccessibilitySettings(this) })
         column.addView(ui.text("Can't find it? In Settings, search for \u201CAccessibility\u201D.", 13f, c.muted, topDp = 10))
 
         // Paying with UPI

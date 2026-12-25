@@ -17,6 +17,7 @@ No timers, no limits, no nagging notifications. The dot itself is the signal to 
 - Leaving the app hides the dot, but a quick peek or a brush of the gesture bar doesn't reset it. Only about 30 seconds away from the app starts it fresh.
 - **Break time:** once the dot covers the screen it stays black for the time you choose (30s, 45s, 3m or 5m), even if you reopen the app, with "Just relax." and a big countdown. The navigation buttons stay.
 - **Your apps:** where the dot appears. While the dot is paused, these settings are locked.
+- **Home has two states, On and Paused.** If The Dot is switched off (for a UPI payment, say) or the phone stops it, opening the app shows the "Switch on The Dot" screen again; once it's on, you're back home. Accessibility settings open with The Dot highlighted where the phone's Settings app supports it.
 - Safety: going home, locking the phone or pulling down notifications hides the dot instantly, so nobody gets stuck.
 - **Pause the dot:** for 15 minutes, 1 hour, 2 hours, or until you resume.
 - **Status:** a ring when off, a green dot when on, a yellow split dot when paused.

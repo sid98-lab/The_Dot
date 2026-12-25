@@ -32,6 +32,9 @@ import kotlin.math.min
  *  3. Keep it running: the one battery setting for this phone's brand.
  *
  * Leave halfway and it opens on the same screen next time.
+ *
+ * Later, if The Dot gets switched off (to pay with UPI, say) or the phone stops it,
+ * home opens screen 2 on its own ([EXTRA_RECONNECT]); once it's on, back to home.
  */
 class OnboardingActivity : Activity() {
 
@@ -44,6 +47,8 @@ class OnboardingActivity : Activity() {
     private val brand = Phone.detect()
 
     private var step = 0
+    /** 0 = the full welcome; OFF or STOPPED = only "Switch on The Dot", then home. */
+    private var reconnect = 0
     private var buttonAction: () -> Unit = {}
     private var linkAction: () -> Unit = {}
 
@@ -56,6 +61,7 @@ class OnboardingActivity : Activity() {
     private var sentToAccessibility = false
     private var sentToBattery = false
     private var accessDone = false
+    private var recheck = 0
 
     private val backCallback: Any? by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -109,7 +115,9 @@ class OnboardingActivity : Activity() {
         }
         ui.screen(outer)
 
-        step = Prefs.onboardStep(this).coerceIn(0, LAST)
+        reconnect = intent.getIntExtra(EXTRA_RECONNECT, 0)
+        step = if (reconnect != 0) 1 else Prefs.onboardStep(this).coerceIn(0, LAST)
+        if (reconnect != 0) dots.visibility = View.GONE
         dots.select(step, animate = false)
         build(step)
         animateIn()
@@ -126,6 +134,7 @@ class OnboardingActivity : Activity() {
     // ---------------------------------------------------------------- moving between screens
 
     private fun goTo(target: Int) {
+        if (reconnect != 0) return // a single screen: Back closes it
         if (target < 0 || target > LAST || target == step) return
         val forward = target > step
         step = target
@@ -163,6 +172,7 @@ class OnboardingActivity : Activity() {
     }
 
     private fun updateBack() {
+        if (reconnect != 0) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val cb = backCallback as android.window.OnBackInvokedCallback
             onBackInvokedDispatcher.unregisterOnBackInvokedCallback(cb)
@@ -177,7 +187,17 @@ class OnboardingActivity : Activity() {
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (step > 0) goTo(step - 1) else super.onBackPressed()
+        if (step > 0 && reconnect == 0) goTo(step - 1) else super.onBackPressed()
+    }
+
+    private var wentHome = false
+
+    /** Switched on again: back to home. */
+    private fun backHome() {
+        if (wentHome || isFinishing) return
+        wentHome = true
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
     }
 
     private fun finishOnboarding() {
@@ -240,7 +260,7 @@ class OnboardingActivity : Activity() {
         }
         switchArt = art
         content.addView(artBox(art, 104, 56))
-        accessTitle = ui.title("Switch on The Dot", 32)
+        accessTitle = ui.title(accessTitleText(), 32)
         content.addView(accessTitle)
         content.addView(
             ui.iconLine(
@@ -252,15 +272,40 @@ class OnboardingActivity : Activity() {
         content.addView(
             ui.iconLine(R.drawable.ic_shield, "It never reads your screen, never goes online, and collects no data.", topDp = 14),
         )
-        accessHint = ui.text("Next: ${brand.accessibilityMenu} \u203A The Dot \u203A On", 13f, c.muted, topDp = 20)
+        accessHint = ui.text(accessHintText(false), 13f, c.muted, topDp = 20)
         content.addView(accessHint)
         accessDone = false
         refreshAccess(cameBack = false)
     }
 
+    private fun accessTitleText(): String =
+        if (reconnect == STOPPED) "Switch The Dot on again" else "Switch on The Dot"
+
+    private fun accessHintText(cameBack: Boolean): String = when {
+        cameBack -> "Not on yet. Tap \u201C${brand.accessibilityMenu}\u201D, then \u201CThe Dot\u201D, and switch it on."
+        reconnect == STOPPED -> "Your phone stopped The Dot. In ${brand.accessibilityMenu} \u203A The Dot, switch it off and on again."
+        else -> "Next: ${brand.accessibilityMenu} \u203A The Dot \u203A On"
+    }
+
     /** Back from Accessibility settings: on means tick and move on; off means a nudge. */
     private fun refreshAccess(cameBack: Boolean) {
-        val on = Access.isOn(this)
+        // After the phone stopped it, "on" is only enough once it's running again.
+        val on = Access.isOn(this) && (reconnect != STOPPED || Access.isRunning(this))
+        if (!on && cameBack && Access.isOn(this) && recheck < 3) {
+            // Just switched on: the service can take a moment to start. Look again, a few times.
+            recheck++
+            content.postDelayed({ if (step == 1) refreshAccess(cameBack = true) }, 800L)
+        }
+        if (on) recheck = 0
+        if (on && reconnect != 0) {
+            switchArt?.done = true
+            accessTitle?.text = "The Dot is on"
+            accessHint?.text = "Taking you back."
+            setButton("Continue") { backHome() }
+            setLink(null)
+            if (cameBack) content.postDelayed({ backHome() }, 900L)
+            return
+        }
         if (on) {
             val first = !accessDone
             accessDone = true
@@ -275,14 +320,11 @@ class OnboardingActivity : Activity() {
             }
         } else {
             switchArt?.done = false
-            accessTitle?.text = "Switch on The Dot"
-            accessHint?.text = if (cameBack) {
-                "Not on yet. Tap \u201C${brand.accessibilityMenu}\u201D, then \u201CThe Dot\u201D, and switch it on."
-            } else {
-                "Next: ${brand.accessibilityMenu} \u203A The Dot \u203A On"
-            }
+            accessTitle?.text = accessTitleText()
+            accessHint?.text = accessHintText(cameBack)
             setButton("Agree and continue") {
                 sentToAccessibility = true
+                recheck = 0
                 Access.openAccessibilitySettings(this)
             }
             setLink("Need help?") { startActivity(Intent(this, HelpActivity::class.java)) }
@@ -338,6 +380,9 @@ class OnboardingActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_RECONNECT = "reconnect"
+        const val OFF = 1
+        const val STOPPED = 2
         private const val LAST = 2
         private val EASE = PathInterpolator(0.4f, 0f, 0.2f, 1f)
     }

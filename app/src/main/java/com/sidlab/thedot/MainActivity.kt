@@ -27,7 +27,7 @@ class MainActivity : Activity() {
     private var darkAtStart = false
 
     /** What the main button does right now. */
-    private var action = TURN_ON
+    private var action = PAUSE
 
     /** Refreshes the screen when a timed pause ends while it's open. */
     private val pauseEnds = Runnable { refresh() }
@@ -38,6 +38,11 @@ class MainActivity : Activity() {
         if (!Prefs.onboarded(this)) {
             startActivity(Intent(this, OnboardingActivity::class.java))
             finish()
+            return
+        }
+        // Switched off since (for a UPI payment, say): straight to "Switch on The Dot".
+        if (!Access.isOn(this)) {
+            reconnect(stopped = false)
             return
         }
         ui = Ui(this)
@@ -190,54 +195,59 @@ class MainActivity : Activity() {
         super.onPause()
         if (!::ui.isInitialized) return
         statusText.removeCallbacks(pauseEnds)
+        statusText.removeCallbacks(stoppedCheck)
     }
 
     /** Brings the status, the main button and its notes up to date. */
     private fun refresh() {
-        val on = isServiceOn()
-        val running = on && isServiceRunning()
-        val paused = on && AutoDot.isPaused(this)
         statusText.removeCallbacks(pauseEnds)
+        statusText.removeCallbacks(stoppedCheck)
+        // Home only has two states, On and Paused. Switched off (for a UPI payment, say)
+        // means the "Switch on The Dot" screen instead.
+        if (!isServiceOn()) {
+            reconnect(stopped = false)
+            return
+        }
+        // On, but not running: the phone may have stopped it. Look again in a moment,
+        // since it also takes a second to start right after being switched on.
+        if (!isServiceRunning()) statusText.postDelayed(stoppedCheck, 1500L)
 
-        when {
-            !on -> {
-                statusDot.state = StatusDotView.OFF
-                statusText.text = "The Dot is off"
-                mainButton.text = "Turn on The Dot"
-                show(noteBelow, Phone.switchOnPath())
-                action = TURN_ON
+        val paused = AutoDot.isPaused(this)
+        if (paused) {
+            statusDot.state = StatusDotView.PAUSED
+            statusText.text = "The Dot is paused"
+            val until = AutoDot.pausedUntil(this)
+            mainButton.text = "Resume now"
+            if (AutoDot.pausedUntilResumed(this)) {
+                show(noteBelow, "Paused until you resume it.")
+            } else {
+                show(noteBelow, "Paused until ${whenText(until)}. It comes back on by itself.")
+                statusText.postDelayed(pauseEnds, (until - System.currentTimeMillis() + 500L).coerceAtLeast(500L))
             }
-            !running -> {
-                // Switched on in settings, but the phone (or a battery saver) has stopped it.
-                statusDot.state = StatusDotView.OFF
-                statusText.text = "The Dot has stopped"
-                mainButton.text = "Open Accessibility settings"
-                show(noteBelow, "Your phone stopped it. Switch it off and on again there, or tap ? for help.")
-                action = OPEN_SETTINGS
-            }
-            paused -> {
-                statusDot.state = StatusDotView.PAUSED
-                statusText.text = "The Dot is paused"
-                val until = AutoDot.pausedUntil(this)
-                mainButton.text = "Resume now"
-                if (AutoDot.pausedUntilResumed(this)) {
-                    show(noteBelow, "Paused until you resume it.")
-                } else {
-                    show(noteBelow, "Paused until ${whenText(until)}. It comes back on by itself.")
-                    statusText.postDelayed(pauseEnds, (until - System.currentTimeMillis() + 500L).coerceAtLeast(500L))
-                }
-                action = RESUME
-            }
-            else -> {
-                statusDot.state = StatusDotView.ON
-                statusText.text = "The Dot is on"
-                mainButton.text = "Pause the dot"
-                show(noteBelow, "To switch it off, tap ? for the steps.")
-                action = PAUSE
-            }
+            action = RESUME
+        } else {
+            statusDot.state = StatusDotView.ON
+            statusText.text = "The Dot is on"
+            mainButton.text = "Pause the dot"
+            show(noteBelow, "To switch it off, tap ? for the steps.")
+            action = PAUSE
         }
         lockControls(paused)
         mainButton.contentDescription = mainButton.text
+    }
+
+    /** Still switched on but not running after a moment: the phone has stopped it. */
+    private val stoppedCheck = Runnable {
+        if (isServiceOn() && !isServiceRunning()) reconnect(stopped = true)
+    }
+
+    /** Opens the "Switch on The Dot" screen on its own; it comes back here once it's on. */
+    private fun reconnect(stopped: Boolean) {
+        startActivity(
+            Intent(this, OnboardingActivity::class.java)
+                .putExtra(OnboardingActivity.EXTRA_RECONNECT, if (stopped) OnboardingActivity.STOPPED else OnboardingActivity.OFF),
+        )
+        finish()
     }
 
     private fun show(view: TextView, value: String?) {
@@ -263,8 +273,6 @@ class MainActivity : Activity() {
 
     private fun onMainButton() {
         when (action) {
-            TURN_ON -> showAccessibilityDialog()
-            OPEN_SETTINGS -> openAccessibilitySettings()
             PAUSE -> showPauseOptions()
             RESUME -> {
                 AutoDot.resume(this)
@@ -279,39 +287,6 @@ class MainActivity : Activity() {
     }
 
     // ---------------------------------------------------------------- dialogs
-
-    /**
-     * Google Play requires this explanation, and a clear "yes", before anyone is sent
-     * to switch on an Accessibility service that isn't an accessibility tool.
-     * Back (or a tap outside) cancels.
-     */
-    private fun showAccessibilityDialog() {
-        ui.showDialog { body, dialog ->
-            body.addView(ui.text("How The Dot uses Accessibility", 16f, bold = true))
-            body.addView(
-                ui.iconLine(
-                    R.drawable.ic_swipe,
-                    "The Dot uses Accessibility only to know which app is open and when you scroll, so the dot can grow.",
-                    topDp = 16,
-                ),
-            )
-            body.addView(
-                ui.iconLine(
-                    R.drawable.ic_shield,
-                    "It never reads your screen, never goes online, and collects no data.",
-                    topDp = 14,
-                ),
-            )
-            val menu = Phone.detect().accessibilityMenu
-            body.addView(ui.text("Next: $menu \u203A The Dot \u203A On", 13f, ui.c.muted, topDp = 20))
-            body.addView(
-                ui.button("Agree and continue", topDp = 12) {
-                    dialog.dismiss()
-                    openAccessibilitySettings()
-                },
-            )
-        }
-    }
 
     private fun showPauseOptions() {
         ui.showDialog(radiusDp = 8f, bottomDp = 12) { body, dialog ->
@@ -346,8 +321,6 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- Accessibility
 
-    private fun openAccessibilitySettings() = Access.openAccessibilitySettings(this)
-
     private fun isServiceRunning(): Boolean = Access.isRunning(this)
 
     private fun isServiceOn(): Boolean = Access.isOn(this)
@@ -360,8 +333,6 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val TURN_ON = 0
-        private const val OPEN_SETTINGS = 1
         private const val PAUSE = 2
         private const val RESUME = 3
     }

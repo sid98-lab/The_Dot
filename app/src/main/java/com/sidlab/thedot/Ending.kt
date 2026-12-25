@@ -25,8 +25,8 @@ object Ending {
     val COOLDOWN_LABELS = listOf("30s", "45s", "3m", "5m")
     const val DEFAULT_COOLDOWN_SECONDS = 30
 
-    // The black screen: a white dot, then these lines, then a big countdown.
-    const val TITLE = "Just relax."
+    // The black screen: a ring that fills as the break passes, these lines, then a big countdown.
+    const val TITLE = "Just relax"
     const val HELPER = "The dot filled the screen.\nIt starts fresh in"
 
     fun clock(seconds: Int): String {

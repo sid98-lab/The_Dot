@@ -1,5 +1,6 @@
 package com.sidlab.thedot
 
+import kotlin.math.pow
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -12,8 +13,9 @@ import android.view.View
  * A full-screen, see-through layer that draws:
  *  - the dot itself,
  *  - the grey ghost trail left behind while you drag it (your screen 3),
- *  - the whole screen in black once the dot has taken over, with a small white dot,
- *    "Just relax.", a short line, and a big countdown to when it starts fresh.
+ *  - the whole screen in black once the dot has taken over, with a small white ring
+ *    that fills up as the break passes, "Just relax", a short line, and a big
+ *    countdown to when it starts fresh.
  *
  * This layer never catches touches. Dragging is handled by a small invisible
  * "handle" window that sits on the dot (see DotService).
@@ -34,6 +36,10 @@ class DotView(context: Context) : View(context) {
     var helper: String = Ending.HELPER
     var countdown: String = ""
         set(value) { field = value; invalidate() }
+
+    /** When the break ends (SystemClock.elapsedRealtime) and how long it is; 0 = no break. */
+    var breakEndsAt = 0L
+    var breakTotalMs = 0L
 
     var fullBlack = false
         set(value) {
@@ -72,6 +78,12 @@ class DotView(context: Context) : View(context) {
         color = Color.WHITE
         style = Paint.Style.FILL
     }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = sp(1f)
+    }
+    private val ringClip = android.graphics.Path()
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK
@@ -140,6 +152,7 @@ class DotView(context: Context) : View(context) {
         helperPaint.alpha = a
         countdownPaint.alpha = a
         whiteDotPaint.alpha = a
+        ringPaint.alpha = a
 
         // Stack, top to bottom: white dot, title, helper lines, countdown, centred as a block.
         val dotR = sp(8f)
@@ -154,7 +167,7 @@ class DotView(context: Context) : View(context) {
         val x = width / 2f
         var top = (height - total) / 2f
 
-        canvas.drawCircle(x, top + dotR, dotR, whiteDotPaint)
+        val loading = drawBreakRing(canvas, x, top + dotR, dotR)
         top += 2f * dotR + gapDot
         canvas.drawText(title, x, top - titlePaint.ascent(), titlePaint)
         top += titleH + gapTitle
@@ -164,7 +177,43 @@ class DotView(context: Context) : View(context) {
         }
         top += gapHelper
         if (countdown.isNotEmpty()) canvas.drawText(countdown, x, top - countdownPaint.ascent(), countdownPaint)
-        if (alpha < 1f) postInvalidateOnAnimation()
+        when {
+            alpha < 1f -> postInvalidateOnAnimation()
+            loading -> postInvalidateDelayed(33L) // about 30 frames a second is plenty for the ring
+        }
+    }
+
+    /**
+     * The break's progress, like the buttons' press fill: a small dot starts at the
+     * ring's edge, circles around inside it, and grows until it fills the ring the
+     * moment the countdown reaches 0:00. Returns true while it's still filling.
+     */
+    private fun drawBreakRing(canvas: Canvas, cx: Float, cy: Float, ringR: Float): Boolean {
+        val stroke = ringPaint.strokeWidth
+        canvas.drawCircle(cx, cy, ringR - stroke / 2f, ringPaint)
+        if (breakEndsAt == 0L || breakTotalMs <= 0L) {
+            canvas.drawCircle(cx, cy, ringR, whiteDotPaint)
+            return false
+        }
+        val now = android.os.SystemClock.elapsedRealtime()
+        val p = (1f - (breakEndsAt - now).toFloat() / breakTotalMs).coerceIn(0f, 1f)
+        val small = sp(2.5f) // the 5dp dot from Figma
+        // Eased, so the ring looks about half full halfway through (area grows faster than width).
+        val grow = p.toDouble().pow(1.5).toFloat()
+        val r = small + (ringR - small) * grow
+        // It travels round the inside of the ring, a quarter turn a second, and
+        // drifts to the centre as it fills.
+        val angle = Math.toRadians(45.0 + (now % 4000L) / 4000.0 * 360.0)
+        val reach = (ringR - stroke - r).coerceAtLeast(0f) * (1f - grow)
+        val dx = (kotlin.math.cos(angle) * reach).toFloat()
+        val dy = (kotlin.math.sin(angle) * reach).toFloat()
+        canvas.save()
+        ringClip.reset()
+        ringClip.addCircle(cx, cy, ringR, android.graphics.Path.Direction.CW)
+        canvas.clipPath(ringClip)
+        canvas.drawCircle(cx + dx, cy + dy, r, whiteDotPaint)
+        canvas.restore()
+        return p < 1f
     }
 
     companion object {

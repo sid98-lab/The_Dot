@@ -100,6 +100,7 @@ class DotService : AccessibilityService() {
     private var sessionEnding = Ending.SOFT // the ending chosen when this dot started
     private var blackEnding = Ending.SOFT // the ending in force for the current black screen
     private var cooldownUntil = 0L        // Cooldown ending: black until this time (elapsedRealtime)
+    private var cooldownTotalMs = 0L      // how long this break is, for the filling ring
     private val ticker = Handler(Looper.getMainLooper())
     private val countdown = object : Runnable {
         override fun run() {
@@ -316,7 +317,8 @@ class DotService : AccessibilityService() {
         AutoDot.recordBlack(this) // Auto Dot judges each day by how often it went black
         val ending = sessionEnding
         if (ending == Ending.COOLDOWN) {
-            cooldownUntil = SystemClock.elapsedRealtime() + Prefs.cooldownSeconds(this) * 1000L
+            cooldownTotalMs = Prefs.cooldownSeconds(this) * 1000L
+            cooldownUntil = SystemClock.elapsedRealtime() + cooldownTotalMs
             ticker.removeCallbacks(countdown)
             ticker.post(countdown)
         }
@@ -330,6 +332,8 @@ class DotService : AccessibilityService() {
         diameter = coverDiameter() * 1.02f
         dotView?.let {
             it.countdown = currentCountdown()
+            it.breakEndsAt = cooldownUntil
+            it.breakTotalMs = cooldownTotalMs
             it.fullBlack = true
         }
         removeHandle() // nothing left to drag
@@ -442,6 +446,8 @@ class DotService : AccessibilityService() {
         dotView = v
         dotParams = p
         v.countdown = currentCountdown()
+        v.breakEndsAt = cooldownUntil
+        v.breakTotalMs = cooldownTotalMs
         v.fullBlack = fullBlack
         applyDotWindowSize()
         syncView()

@@ -29,6 +29,10 @@
             android:name=".OnboardingActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".CustomizeActivity"
+            android:exported="false" />
+
         <!-- Knows which app is open and when it scrolls, and draws the dot on top. -->
         <service
             android:name=".DotService"

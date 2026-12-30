@@ -258,7 +258,7 @@ class OnboardingActivity : Activity() {
                 15f, c.muted, topDp = 12,
             ),
         )
-        setButton("Get started") { goTo(1) }
+        setButton("Get started", next = true) { goTo(1) }
         setLink(null)
     }
 
@@ -314,7 +314,7 @@ class OnboardingActivity : Activity() {
             switchArt?.done = true
             accessTitle?.text = "The Dot is on"
             accessHint?.text = "Taking you back."
-            setButton("Continue") { backHome() }
+            setButton("Continue", next = true) { backHome() }
             setLink(null)
             if (cameBack) content.postDelayed({ backHome() }, 900L)
             return
@@ -325,7 +325,7 @@ class OnboardingActivity : Activity() {
             switchArt?.done = true
             accessTitle?.text = "The Dot is on"
             accessHint?.text = "One more setting and you're done."
-            setButton("Continue") { goTo(2) }
+            setButton("Continue", next = true) { goTo(2) }
             setLink(null)
             if (first && cameBack) {
                 sentToAccessibility = false
@@ -335,7 +335,7 @@ class OnboardingActivity : Activity() {
             switchArt?.done = false
             accessTitle?.text = accessTitleText()
             accessHint?.text = accessHintText(cameBack)
-            setButton("Agree and continue") {
+            setButton("Agree and continue", next = true) {
                 sentToAccessibility = true
                 recheck = 0
                 Access.openAccessibilitySettings(this)
@@ -367,7 +367,7 @@ class OnboardingActivity : Activity() {
         batteryArt?.done = free
         batteryStatus?.visibility = if (free) View.VISIBLE else View.GONE
         if (sentToBattery || free) {
-            setButton("Finish") { finishOnboarding() }
+            setButton("Finish", next = true) { finishOnboarding() }
             setLink("Open battery settings again") { openBattery() }
         } else {
             setButton("Open battery settings") { openBattery() }
@@ -380,9 +380,11 @@ class OnboardingActivity : Activity() {
         Access.openBatterySettings(this)
     }
 
-    private fun setButton(label: String, action: () -> Unit) {
+    /** The main button; "next" steps get an arrow after the label. */
+    private fun setButton(label: String, next: Boolean = false, action: () -> Unit) {
         button.text = label
         button.contentDescription = label
+        button.setIcon(if (next) R.drawable.ic_arrow_forward else null, atEnd = true)
         buttonAction = action
     }
 

@@ -83,18 +83,26 @@ class StatusDotView(context: Context) : View(context) {
 }
 
 /**
- * How fast it grows: 7 equally spaced stops on a line, the chosen one larger. Slow,
- * Medium and Fast sit centred under the first, middle and last stops. Tap or drag to choose.
- * TalkBack users can step it up and down like a slider.
+ * A row of equally spaced stops on a line, the chosen one larger, with labels centred
+ * under the first, middle and last stops. Tap or drag to choose. TalkBack users can
+ * step it up and down like a slider.
+ *
+ * By default it's How fast it grows: 7 stops, Slow / Medium / Fast. Dot
+ * customization uses it with 5 stops and its own labels.
  */
-class FrictionStepper(context: Context) : View(context) {
+class FrictionStepper(
+    context: Context,
+    val stops: Int = Growth.MAX_STOP + 1,
+    private val startLabel: String = "Slow",
+    private val midLabel: String = "Medium",
+    private val endLabel: String = "Fast",
+    private val name: String = "How fast it grows",
+) : View(context) {
 
-    val stops: Int = Growth.MAX_STOP + 1
-
-    var stop: Int = Growth.DEFAULT_STOP
+    var stop: Int = Growth.DEFAULT_STOP.coerceIn(0, stops - 1)
         set(value) {
             field = value.coerceIn(0, stops - 1)
-            contentDescription = "Friction, ${describe(field)}"
+            contentDescription = "$name, ${describe(field)}"
             invalidate()
         }
 
@@ -121,7 +129,7 @@ class FrictionStepper(context: Context) : View(context) {
     init {
         isFocusable = true
         isClickable = true
-        contentDescription = "Friction, ${describe(stop)}"
+        contentDescription = "$name, ${describe(stop)}"
     }
 
     fun setTypeface(typeface: Typeface) {
@@ -137,7 +145,7 @@ class FrictionStepper(context: Context) : View(context) {
     /** Space at each end, so the labels centred under the end stops still fit. */
     private fun inset(): Float = max(
         12f * density,
-        max(labelPaint.measureText("Slow"), labelPaint.measureText("Fast")) / 2f,
+        max(labelPaint.measureText(startLabel), labelPaint.measureText(endLabel)) / 2f,
     )
 
     private fun x(i: Int): Float {
@@ -160,9 +168,9 @@ class FrictionStepper(context: Context) : View(context) {
         }
         labelPaint.color = labelColor
         val base = 30f * density - labelPaint.ascent()
-        canvas.drawText("Slow", x(0), base, labelPaint)
-        canvas.drawText("Medium", (x(0) + x(stops - 1)) / 2f, base, labelPaint)
-        canvas.drawText("Fast", x(stops - 1), base, labelPaint)
+        canvas.drawText(startLabel, x(0), base, labelPaint)
+        if (midLabel.isNotEmpty()) canvas.drawText(midLabel, (x(0) + x(stops - 1)) / 2f, base, labelPaint)
+        canvas.drawText(endLabel, x(stops - 1), base, labelPaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -205,16 +213,18 @@ class FrictionStepper(context: Context) : View(context) {
     }
 
     private fun describe(i: Int): String {
-        val name = when {
-            i == 0 -> "Slow"
-            i == stops - 1 -> "Fast"
-            i == (stops - 1) / 2 -> "Medium"
-            abs(i - (stops - 1) / 2) == 1 && i < (stops - 1) / 2 -> "between Slow and Medium"
-            i < (stops - 1) / 2 -> "near Slow"
-            abs(i - (stops - 1) / 2) == 1 -> "between Medium and Fast"
-            else -> "near Fast"
+        val mid = (stops - 1) / 2
+        val middle = midLabel.ifEmpty { "middle" }
+        val where = when {
+            i == 0 -> startLabel
+            i == stops - 1 -> endLabel
+            i == mid -> middle
+            abs(i - mid) == 1 && i < mid -> "between $startLabel and $middle"
+            i < mid -> "near $startLabel"
+            abs(i - mid) == 1 -> "between $middle and $endLabel"
+            else -> "near $endLabel"
         }
-        return "$name, stop ${i + 1} of $stops"
+        return "$where, stop ${i + 1} of $stops"
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
@@ -367,4 +377,37 @@ class WrapLayout(context: Context) : android.view.ViewGroup(context) {
             rowH = max(rowH, child.measuredHeight)
         }
     }
+}
+
+/**
+ * The page background: the theme colour with a faint grid of small dots, like a
+ * dotted notebook, so The Dot's pages don't look like the phone's own settings.
+ */
+class DotGridDrawable(private val bg: Int, dotColor: Int, private val density: Float) :
+    android.graphics.drawable.Drawable() {
+
+    // One 16dp tile with a dot in the middle, repeated, so scrolling stays cheap.
+    private val paint = Paint().apply {
+        val step = (16f * density).roundToInt().coerceAtLeast(4)
+        val tile = android.graphics.Bitmap.createBitmap(step, step, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = Canvas(tile)
+        c.drawColor(bg)
+        c.drawCircle(step / 2f, step / 2f, 1f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotColor })
+        shader = android.graphics.BitmapShader(tile, android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
+    }
+
+    override fun draw(canvas: Canvas) {
+        canvas.drawRect(bounds, paint)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+        paint.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
 }

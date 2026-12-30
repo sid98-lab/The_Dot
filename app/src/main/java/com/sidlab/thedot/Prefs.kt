@@ -121,4 +121,69 @@ object Prefs {
     fun setOnboardStep(context: Context, step: Int) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt(KEY_ONBOARD_STEP, step).apply()
     }
+
+    // ---------------------------------------------------------------- dot customization
+
+    private const val KEY_DOT_COLOR = "dot_color"
+    private const val KEY_DOT_IMAGE = "dot_image"
+    private const val KEY_DOT_OPACITY = "dot_opacity"
+    private const val KEY_DOT_POSITION = "dot_position"
+    private const val KEY_SPEED_START = "dot_speed_start"
+    private const val KEY_SPEED_END = "dot_speed_end"
+
+    /** Keys whose change should redraw the dot right away. */
+    val LOOK_KEYS = setOf(KEY_DOT_COLOR, KEY_DOT_IMAGE, KEY_DOT_OPACITY)
+
+    private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun dotColor(context: Context): Int = prefs(context).getInt(KEY_DOT_COLOR, 0)
+    fun setDotColor(context: Context, index: Int) {
+        prefs(context).edit().putInt(KEY_DOT_COLOR, index).putBoolean(KEY_DOT_IMAGE, false).apply()
+    }
+
+    fun dotUsesImage(context: Context): Boolean = prefs(context).getBoolean(KEY_DOT_IMAGE, false)
+    fun setDotUsesImage(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DOT_IMAGE, on).apply()
+    }
+
+    fun dotOpacity(context: Context): Int =
+        prefs(context).getInt(KEY_DOT_OPACITY, DotLook.DEFAULT_OPACITY).coerceIn(0, DotLook.OPACITY_STOPS - 1)
+    fun setDotOpacity(context: Context, stop: Int) {
+        prefs(context).edit().putInt(KEY_DOT_OPACITY, stop).apply()
+    }
+
+    fun dotPosition(context: Context): Int =
+        prefs(context).getInt(KEY_DOT_POSITION, DotLook.DEFAULT_POSITION).coerceIn(0, DotLook.POSITION_LABELS.size - 1)
+    fun setDotPosition(context: Context, position: Int) {
+        prefs(context).edit().putInt(KEY_DOT_POSITION, position).apply()
+    }
+
+    fun speedStart(context: Context): Int =
+        prefs(context).getInt(KEY_SPEED_START, DotLook.DEFAULT_SPEED).coerceIn(0, DotLook.SPEED_STOPS - 1)
+    fun setSpeedStart(context: Context, stop: Int) {
+        prefs(context).edit().putInt(KEY_SPEED_START, stop).apply()
+    }
+
+    fun speedEnd(context: Context): Int =
+        prefs(context).getInt(KEY_SPEED_END, DotLook.DEFAULT_SPEED).coerceIn(0, DotLook.SPEED_STOPS - 1)
+    fun setSpeedEnd(context: Context, stop: Int) {
+        prefs(context).edit().putInt(KEY_SPEED_END, stop).apply()
+    }
+
+    /** Back to the plain black dot, bottom right, normal speed. Removes the photo too. */
+    fun resetLook(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_DOT_COLOR).remove(KEY_DOT_IMAGE).remove(KEY_DOT_OPACITY)
+            .remove(KEY_DOT_POSITION).remove(KEY_SPEED_START).remove(KEY_SPEED_END)
+            .apply()
+        DotLook.imageFile(context).delete()
+    }
+
+    fun listen(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs(context).registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unlisten(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs(context).unregisterOnSharedPreferenceChangeListener(listener)
+    }
 }

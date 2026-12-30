@@ -17,6 +17,9 @@ No timers, no limits, no nagging notifications. The dot itself is the signal to 
 - Leaving the app hides the dot, but a quick peek or a brush of the gesture bar doesn't reset it. Only about 30 seconds away from the app starts it fresh.
 - **Break time:** once the dot covers the screen it stays black for the time you choose (30s, 45s, 3m or 5m), even if you reopen the app, with "Just relax." and a big countdown. The navigation buttons stay.
 - **Your apps:** where the dot appears. While the dot is paused, these settings are locked.
+- **Dot customization** (free for now; `DotLook.FREE`): the dot's colour or a photo from your gallery (copied into the app's private storage), opacity (the centre stays solid, the edge softens), where it starts (bottom right or left, top right or left, centre), and growth speed at the start and near the end (Slow to Fast, blended jump by jump). Colour and opacity change on the dot straight away.
+- **Help** is a folding FAQ: UPI payment blocked, switching The Dot on or off, the dot stopped showing up, changing how the dot looks.
+- App pages have a faint dotted-notebook background, so they don't look like the phone's own settings. Buttons carry icons (pause, play, arrow, customize, info).
 - **Home has two states, On and Paused.** If The Dot is switched off (for a UPI payment, say) or the phone stops it, opening the app shows the "Switch on The Dot" screen again; once it's on, you're back home. Accessibility settings open with The Dot highlighted where the phone's Settings app supports it.
 - Safety: going home, locking the phone or pulling down notifications hides the dot instantly, so nobody gets stuck.
 - **Pause the dot:** for 15 minutes, 1 hour, 2 hours, or until you resume.

@@ -87,6 +87,15 @@ class DotService : AccessibilityService() {
     // Swipe counting.
     private var swipes = 0
     private var steps = 0
+    private var swipesThisJump = 0   // swipes since the last jump
+    private var speedStart = DotLook.DEFAULT_SPEED // Dot customization: speed early on...
+    private var speedEnd = DotLook.DEFAULT_SPEED   // ...and near the end
+
+    /** Dot customization changed: a new colour, photo or opacity shows right away. */
+    private val lookChanged = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key in Prefs.LOOK_KEYS) dotView?.reloadLook()
+    }
+    private var listening = false
     private var lastSignalAt = 0L
     private var lastSwipeAt = 0L
 
@@ -133,6 +142,10 @@ class DotService : AccessibilityService() {
         refreshImePackages()
         measureScreen()
         resetDot()
+        if (!listening) {
+            Prefs.listen(this, lookChanged)
+            listening = true
+        }
         if (!receiverOn) {
             val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -171,6 +184,10 @@ class DotService : AccessibilityService() {
     }
 
     private fun shutDown() {
+        if (listening) {
+            Prefs.unlisten(this, lookChanged)
+            listening = false
+        }
         removeOverlay()
         ticker.removeCallbacks(countdown)
         if (receiverOn) {
@@ -266,7 +283,12 @@ class DotService : AccessibilityService() {
         lastSwipeAt = now
 
         swipes++
-        if (swipes % perStep == 0) step()
+        swipesThisJump++
+        // Dot customization can make early jumps slower or faster than later ones.
+        if (swipesThisJump >= DotLook.swipesForJump(perStep, steps, speedStart, speedEnd)) {
+            swipesThisJump = 0
+            step()
+        }
     }
 
     /** One jump bigger. The last jump always covers the whole screen. */
@@ -368,20 +390,26 @@ class DotService : AccessibilityService() {
         sessionEnding = Prefs.ending(this)
         startDiameter = START_DP * density
         diameter = startDiameter
-        cx = screenW - START_RIGHT_DP * density
-        cy = screenH - START_BOTTOM_DP * density
+        // Where it starts: Dot customization (bottom right unless changed).
+        val start = DotLook.startPoint(Prefs.dotPosition(this), screenW.toFloat(), screenH.toFloat(), density)
+        cx = start.x
+        cy = start.y
+        speedStart = Prefs.speedStart(this)
+        speedEnd = Prefs.speedEnd(this)
         // The slider sets swipes per jump; the jump size is set so STEPS jumps fill the screen.
         perStep = Growth.swipesPerStep(AutoDot.effectiveStop(this)) // Auto Dot's level, or the slider's
         factor = Growth.factorPerStep(startDiameter, coverDiameter())
         fullBlack = false
         swipes = 0
         steps = 0
+        swipesThisJump = 0
         lastSignalAt = 0L
         lastSwipeAt = 0L
         dotView?.let {
             it.fullBlack = false
             it.pulse = 1f
             it.clearGhosts()
+            it.reloadLook()
         }
         syncView()
     }

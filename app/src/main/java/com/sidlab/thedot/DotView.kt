@@ -85,12 +85,18 @@ class DotView(context: Context) : View(context) {
     }
     private val ringClip = android.graphics.Path()
 
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.BLACK
-        style = Paint.Style.FILL
+    /** The dot's look from Dot customization: colour or photo, solid or soft-edged. */
+    private val painter = DotPainter().load(context)
+
+    /** Re-reads Dot customization (colour, photo, opacity) and redraws. */
+    fun reloadLook() {
+        painter.load(context)
+        ghostPaint.color = painter.ghostColor
+        invalidate()
     }
+
     private val ghostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.BLACK
+        color = painter.ghostColor
         style = Paint.Style.FILL
     }
 
@@ -132,7 +138,7 @@ class DotView(context: Context) : View(context) {
         }
 
         if (radius > 0f) {
-            canvas.drawCircle(dotX, dotY, radius * pulse, dotPaint)
+            painter.draw(canvas, dotX, dotY, radius * pulse)
         }
 
         // Keep redrawing while ghosts are still fading out.

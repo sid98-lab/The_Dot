@@ -19,6 +19,10 @@ import kotlin.math.hypot
  * bottom-right corner (where the real dot starts on screen) and fills the button,
  * turning the label black. The action runs once the fill completes, then the
  * button empties again.
+ *
+ * It can carry an icon beside its label (pause, play, an arrow...), so it reads as
+ * something to tap rather than a box of information. Label and icon stay centred
+ * together, and the icon inverts with the label as the dot fills.
  */
 class DotButton(context: Context) : TextView(context) {
 
@@ -46,6 +50,44 @@ class DotButton(context: Context) : TextView(context) {
         style = Paint.Style.FILL
     }
     private val circle = Path()
+
+    private var icon: android.graphics.drawable.Drawable? = null
+    private var iconAtEnd = false
+    private var basePadLeft = -1
+    private var basePadRight = -1
+    private val iconSize get() = (18f * resources.displayMetrics.density).toInt()
+    private val iconGap get() = (8f * resources.displayMetrics.density).toInt()
+
+    /** Puts an icon before the label, or after it with [atEnd] (an arrow for "next"). Null removes it. */
+    fun setIcon(res: Int?, atEnd: Boolean = false) {
+        if (basePadLeft < 0) {
+            basePadLeft = paddingLeft
+            basePadRight = paddingRight
+        }
+        icon = res?.let { context.getDrawable(it)?.mutate() }
+        iconAtEnd = atEnd
+        // Make room on one side; the label shifts by half, so icon + label sit centred.
+        val room = if (icon != null) iconSize + iconGap else 0
+        setPadding(
+            basePadLeft + if (!atEnd) room else 0,
+            paddingTop,
+            basePadRight + if (atEnd) room else 0,
+            paddingBottom,
+        )
+        invalidate()
+    }
+
+    private fun drawIcon(canvas: Canvas, tint: Int) {
+        val d = icon ?: return
+        val textLayout = layout ?: return
+        val left = compoundPaddingLeft + textLayout.getLineLeft(0) - scrollX
+        val right = compoundPaddingLeft + textLayout.getLineRight(0) - scrollX
+        val x = if (iconAtEnd) right + iconGap else left - iconGap - iconSize
+        val y = (height - iconSize) / 2f
+        d.setTint(tint)
+        d.setBounds(x.toInt(), y.toInt(), x.toInt() + iconSize, y.toInt() + iconSize)
+        d.draw(canvas)
+    }
 
     init {
         isClickable = true
@@ -120,6 +162,7 @@ class DotButton(context: Context) : TextView(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas) // outline + white label
+        drawIcon(canvas, currentTextColor)
         if (progress <= 0f) return
 
         val w = width.toFloat()
@@ -140,6 +183,7 @@ class DotButton(context: Context) : TextView(context) {
         circle.addCircle(w, h, radius, Path.Direction.CW)
         canvas.clipPath(circle)
         canvas.drawPaint(fillPaint)
+        drawIcon(canvas, inkColor)
 
         // The same label again, in the background colour, only where the dot has reached.
         val textLayout = layout

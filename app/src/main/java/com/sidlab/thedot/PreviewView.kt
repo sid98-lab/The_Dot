@@ -21,6 +21,9 @@ import kotlin.math.pow
  * intensity. Pretend swipes come every SWIPE_MS, and the dot jumps every
  * "swipes per jump" of them, so Gentle jumps slowly and Harsh jumps fast. After the
  * last jump the screen goes black, holds, then it starts again.
+ *
+ * It also shows Dot customization: the dot's colour or photo, its opacity, where it
+ * starts, and how its speed changes as it grows.
  */
 class PreviewView(context: Context) : View(context) {
 
@@ -38,7 +41,20 @@ class PreviewView(context: Context) : View(context) {
         strokeWidth = 2f * density
     }
     private val screenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#EDEDED") }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK } // the black screen
+    private val painter = DotPainter().load(context)
+    private var position = Prefs.dotPosition(context)
+    private var speedStart = Prefs.speedStart(context)
+    private var speedEnd = Prefs.speedEnd(context)
+
+    /** Re-reads Dot customization and starts the loop again. */
+    fun refreshLook() {
+        painter.load(context)
+        position = Prefs.dotPosition(context)
+        speedStart = Prefs.speedStart(context)
+        speedEnd = Prefs.speedEnd(context)
+        restart()
+    }
 
     /** Phone outline and screen colours for the current theme. The dot stays black. */
     fun setColors(frameColor: Int, screenColor: Int) {
@@ -98,8 +114,9 @@ class PreviewView(context: Context) : View(context) {
         if (screen.width() <= 0f) return
         // Same spot and size as on a real phone, scaled down to this little screen.
         val scale = screen.width() / PHONE_W_DP
-        cx = screen.right - DotService.START_RIGHT_DP * scale
-        cy = screen.bottom - DotService.START_BOTTOM_DP * scale
+        val start = DotLook.startPoint(position, screen.width(), screen.height(), scale)
+        cx = screen.left + start.x
+        cy = screen.top + start.y
         startDiameter = max(DotService.START_DP * scale, 3f * density) // keep it visible
         diameter = startDiameter
         perStep = Growth.swipesPerStep(intensity)
@@ -116,8 +133,8 @@ class PreviewView(context: Context) : View(context) {
         return 2f * hypot(farX, farY)
     }
 
-    /** Time between jumps: the swipes one jump takes, at the pretend swipe speed. */
-    private fun jumpMs(): Long = perStep * SWIPE_MS
+    /** Time to the next jump: the swipes it takes (with the speed curve), at the pretend swipe speed. */
+    private fun jumpMs(): Long = DotLook.swipesForJump(perStep, steps, speedStart, speedEnd) * SWIPE_MS
 
     private fun swipe() {
         steps++
@@ -149,7 +166,8 @@ class PreviewView(context: Context) : View(context) {
         canvas.save()
         canvas.clipPath(clip)
         canvas.drawRect(screen, if (black && diameter >= cover()) dotPaint else screenPaint)
-        canvas.drawCircle(cx, cy, diameter / 2f, dotPaint)
+        if (black && diameter >= cover()) canvas.drawCircle(cx, cy, diameter / 2f, dotPaint)
+        else painter.draw(canvas, cx, cy, diameter / 2f)
         canvas.restore()
         canvas.drawRoundRect(frame, 14f * density, 14f * density, framePaint)
     }

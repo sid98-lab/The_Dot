@@ -170,7 +170,12 @@ class MainActivity : Activity() {
         }
 
         column.addView(
-            ui.button("About The Dot", topDp = 40) {
+            ui.button("Dot customization", topDp = 40, icon = R.drawable.ic_tune) {
+                startActivity(Intent(this, CustomizeActivity::class.java))
+            },
+        )
+        column.addView(
+            ui.button("About The Dot", icon = R.drawable.ic_info) {
                 startActivity(Intent(this, AboutActivity::class.java))
             },
         )
@@ -189,6 +194,7 @@ class MainActivity : Activity() {
         }
         refresh()
         statusText.postDelayed({ refresh() }, 600L) // the service can take a moment to start
+        preview.refreshLook() // Dot customization may have changed
     }
 
     override fun onPause() {
@@ -218,6 +224,7 @@ class MainActivity : Activity() {
             statusText.text = "The Dot is paused"
             val until = AutoDot.pausedUntil(this)
             mainButton.text = "Resume now"
+            mainButton.setIcon(R.drawable.ic_play)
             if (AutoDot.pausedUntilResumed(this)) {
                 show(noteBelow, "Paused until you resume it.")
             } else {
@@ -229,6 +236,7 @@ class MainActivity : Activity() {
             statusDot.state = StatusDotView.ON
             statusText.text = "The Dot is on"
             mainButton.text = "Pause the dot"
+            mainButton.setIcon(R.drawable.ic_pause)
             show(noteBelow, "To switch it off, tap ? for the steps.")
             action = PAUSE
         }

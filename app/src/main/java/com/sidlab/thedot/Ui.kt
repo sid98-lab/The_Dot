@@ -42,19 +42,21 @@ class Palette(
     val screen: Int,
     val statusOn: Int,
     val statusPaused: Int,
+    /** The faint dots of the page background. */
+    val grid: Int,
 ) {
     companion object {
         val DARK = Palette(
             dark = true,
             bg = hex("#0B0B0B"), text = hex("#FFFFFF"), muted = hex("#8A8A8A"), future = hex("#3A3A3A"),
             divider = hex("#262626"), surface = hex("#222222"), screen = hex("#EDEDED"),
-            statusOn = hex("#3DDC84"), statusPaused = hex("#FFC83D"),
+            statusOn = hex("#3DDC84"), statusPaused = hex("#FFC83D"), grid = hex("#1F1F1F"),
         )
         val LIGHT = Palette(
             dark = false,
             bg = hex("#F7F7F5"), text = hex("#0B0B0B"), muted = hex("#6E6E6E"), future = hex("#D2D2D0"),
             divider = hex("#E3E3E0"), surface = hex("#FFFFFF"), screen = hex("#E8E8E5"),
-            statusOn = hex("#1E9E55"), statusPaused = hex("#E0A100"),
+            statusOn = hex("#1E9E55"), statusPaused = hex("#E0A100"), grid = hex("#E2E2DE"),
         )
 
         private fun hex(value: String): Int = Color.parseColor(value)
@@ -93,16 +95,16 @@ class Ui(private val activity: Activity) {
         column.orientation = LinearLayout.VERTICAL
         column.setPadding(dp(24), dp(24), dp(24), dp(32))
         val scroll = ScrollView(activity).apply {
-            setBackgroundColor(c.bg)
+            background = null // the dotted page shows through (see applyWindow)
             isVerticalScrollBarEnabled = false
             addView(column)
         }
-        screen(scroll)
+        screen(scroll, dotted = true)
         return scroll
     }
 
     /** Puts [root] on screen, full height, clear of the status and navigation bars (onboarding). */
-    fun screen(root: View) {
+    fun screen(root: View, dotted: Boolean = false) {
         root.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -119,13 +121,14 @@ class Ui(private val activity: Activity) {
             insets
         }
         activity.setContentView(root)
-        applyWindow()
+        applyWindow(dotted)
     }
 
     /** Background and system bar icons in the theme's colours. */
-    private fun applyWindow() {
+    private fun applyWindow(dotted: Boolean = false) {
         val w = activity.window
-        w.setBackgroundDrawable(ColorDrawable(c.bg))
+        // App pages get a faint dotted-notebook grid, so they don't look like phone settings.
+        w.setBackgroundDrawable(if (dotted) DotGridDrawable(c.bg, c.grid, activity.resources.displayMetrics.density) else ColorDrawable(c.bg))
         @Suppress("DEPRECATION")
         run {
             w.statusBarColor = c.bg
@@ -189,7 +192,13 @@ class Ui(private val activity: Activity) {
     // ---------------------------------------------------------------- controls
 
     /** The Dot's button: outlined; the theme's dot fills it from the corner when tapped. */
-    fun button(label: String, topDp: Int = 16, onClick: () -> Unit): DotButton =
+    fun button(
+        label: String,
+        topDp: Int = 16,
+        icon: Int? = null,
+        iconAtEnd: Boolean = false,
+        onClick: () -> Unit,
+    ): DotButton =
         DotButton(activity).apply {
             text = label
             textSize = 15f
@@ -206,6 +215,7 @@ class Ui(private val activity: Activity) {
             }
             onTap(onClick)
             layoutParams = params(topDp)
+            if (icon != null) setIcon(icon, iconAtEnd)
         }
 
     /** A radio button in the theme; onPick runs when it becomes selected. */

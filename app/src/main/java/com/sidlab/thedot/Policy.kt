@@ -38,8 +38,9 @@ object Policy {
         Section(
             "What stays on your phone",
             listOf(
-                "A few small settings: your apps, how fast the dot grows, your break time, whether " +
-                    "the dot is paused, and light or dark. None of it leaves your " +
+                "A few small settings: your apps, how fast the dot grows, your break time, how the " +
+                    "dot looks (and the photo, if you pick one for it), whether the dot is paused, and " +
+                    "light or dark. A photo is copied into The Dot's own private storage. None of it leaves your " +
                     "phone. Clear The Dot's storage or uninstall the app and it's gone. There's nothing " +
                     "stored anywhere else.",
             ),

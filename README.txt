@@ -61,6 +61,6 @@ GOOGLE PLAY
   before Accessibility settings.
 - The store folder has the privacy policy page, the 512 px icon and the feature graphic.
 - Follow "The Dot: Play Store publishing guide" for the steps.
-- Each upload needs a higher versionCode (app/build.gradle.kts). 1.0.1 is versionCode 3.
+- Each upload needs a higher versionCode (app/build.gradle.kts). 1.0.1 is versionCode 4.
 - The full privacy policy is written into the app (Policy.kt). Keep it the same as
   store/privacy-policy.html, the page Google Play links to.

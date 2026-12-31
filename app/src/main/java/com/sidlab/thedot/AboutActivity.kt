@@ -144,6 +144,6 @@ class AboutActivity : Activity() {
 
     companion object {
         // Support email, shown in the app and the privacy policy.
-        const val SUPPORT_EMAIL = "sibisiddharthpnl@gmail.com"
+        const val SUPPORT_EMAIL = "hello.sidlab@gmail.com"
     }
 }

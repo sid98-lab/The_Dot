@@ -16,6 +16,11 @@ android {
     }
 
     buildTypes {
+        // The Google Pay test: installs beside The Dot from Google Play, as "The Dot Test".
+        debug {
+            applicationIdSuffix = ".paytest"
+            versionNameSuffix = "-paytest"
+        }
         release {
             isMinifyEnabled = false
         }

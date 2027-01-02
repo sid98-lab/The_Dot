@@ -22,6 +22,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -161,7 +162,7 @@ class DotService : AccessibilityService() {
         val e = event ?: return
         val pkg = e.packageName?.toString() ?: return
         when (e.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onAppChanged(pkg, e.className?.toString())
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> if (pkg in PAY_APPS) switchOffToPay() else onAppChanged(pkg, e.className?.toString())
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 if (pkg in Prefs.targets(this)) {
                     if (activePkg != pkg) onAppChanged(pkg)
@@ -169,6 +170,24 @@ class DotService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    /**
+     * Google Pay blocks payments while an Accessibility app like The Dot is on, so The Dot
+     * switches itself off when Google Pay opens. Android doesn't let it switch back on by
+     * itself: opening The Dot shows "Switch on The Dot".
+     */
+    private fun switchOffToPay() {
+        leave()
+        // Android may hide this message if the phone doesn't allow The Dot's notifications.
+        safely {
+            Toast.makeText(
+                applicationContext,
+                "The Dot is off so you can pay. Open The Dot to switch it back on.",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+        disableSelf()
     }
 
     override fun onInterrupt() {}
@@ -660,6 +679,9 @@ class DotService : AccessibilityService() {
 
         // How long you must stay out of the app before the dot starts fresh.
         const val RESET_AWAY_MS = 30_000L
+
+        // Opening one of these switches The Dot off: Google Pay in India.
+        val PAY_APPS = setOf("com.google.android.apps.nbu.paisa.user")
 
     }
 }

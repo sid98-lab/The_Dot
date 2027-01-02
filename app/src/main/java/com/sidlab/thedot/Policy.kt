@@ -6,7 +6,7 @@ package com.sidlab.thedot
  */
 object Policy {
 
-    const val UPDATED = "Last updated 24 December 2026"
+    const val UPDATED = "Last updated 2 January 2027"
 
     const val INTRO =
         "The Dot puts a small black dot over the apps you choose. It grows as you scroll, " +

@@ -1,4 +1,4 @@
-THE DOT  -  Android app (1.0.1)
+THE DOT  -  Android app (1.0.2)
 Made by SidLab. Figma: Dot & Drop.
 
 WHAT IT DOES
@@ -19,6 +19,7 @@ WHAT IT DOES
 - Pause the dot for 15 minutes, 1 hour, 2 hours, or until you resume.
 - The ? button opens Help, written for your phone's brand and Android version.
 - The sun / moon button switches light and dark (it follows the phone until you tap it).
+  A small dot grows out of the icon and covers the page in the new theme.
 
 RUN IT ON YOUR PHONE
 1. Unzip this folder somewhere easy, e.g. Documents\TheDot.
@@ -61,6 +62,6 @@ GOOGLE PLAY
   before Accessibility settings.
 - The store folder has the privacy policy page, the 512 px icon and the feature graphic.
 - Follow "The Dot: Play Store publishing guide" for the steps.
-- Each upload needs a higher versionCode (app/build.gradle.kts). 1.0.1 is versionCode 4.
+- Each upload needs a higher versionCode (app/build.gradle.kts). 1.0.2 is versionCode 6.
 - The full privacy policy is written into the app (Policy.kt). Keep it the same as
   store/privacy-policy.html, the page Google Play links to.

@@ -6,7 +6,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 /**
@@ -24,7 +26,12 @@ class MainActivity : Activity() {
     private lateinit var stepper: FrictionStepper
     private lateinit var lockedNote: TextView
     private lateinit var controls: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var themeButton: View
     private var darkAtStart = false
+
+    /** The dot growing over the page while the theme changes. */
+    private var reveal: ThemeReveal? = null
 
     /** What the main button does right now. */
     private var action = PAUSE
@@ -45,6 +52,11 @@ class MainActivity : Activity() {
             reconnect(stopped = false)
             return
         }
+        build()
+    }
+
+    /** Puts the page on screen in the current theme. */
+    private fun build() {
         ui = Ui(this)
         darkAtStart = ui.c.dark
         val c = ui.c
@@ -65,7 +77,7 @@ class MainActivity : Activity() {
                     ui.iconButton(
                         if (c.dark) R.drawable.ic_light_mode else R.drawable.ic_dark_mode,
                         if (c.dark) "Switch to light theme" else "Switch to dark theme",
-                    ) { toggleTheme() },
+                    ) { toggleTheme() }.also { themeButton = it },
                 )
                 addView(
                     ui.iconButton(R.drawable.ic_help, "Help", iconDp = 26) {
@@ -181,7 +193,7 @@ class MainActivity : Activity() {
         )
         column.addView(ui.text("Made by SidLab", 13f, c.muted, topDp = 24))
 
-        ui.page(column)
+        scroll = ui.page(column)
     }
 
     override fun onResume() {
@@ -200,6 +212,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         if (!::ui.isInitialized) return
+        reveal?.finish()
         statusText.removeCallbacks(pauseEnds)
         statusText.removeCallbacks(stoppedCheck)
     }
@@ -290,8 +303,32 @@ class MainActivity : Activity() {
     }
 
     private fun toggleTheme() {
-        Prefs.setTheme(this, if (ui.c.dark) Prefs.THEME_LIGHT else Prefs.THEME_DARK)
-        recreate()
+        if (reveal != null) return
+        val wasDark = ui.c.dark
+        val cover = ThemeReveal.of(this, themeButton)
+        Prefs.setTheme(this, if (wasDark) Prefs.THEME_LIGHT else Prefs.THEME_DARK)
+        if (cover == null) {
+            recreate()
+            return
+        }
+        reveal = cover
+        val scrolled = scroll.scrollY
+        statusText.removeCallbacks(pauseEnds)
+        statusText.removeCallbacks(stoppedCheck)
+        build()
+        refresh()
+        ui.barIcons(dark = wasDark) // the old page is still showing behind them
+        cover.cover(this, ui.c.bg)
+        scroll.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                scroll.scrollTo(0, scrolled)
+                if (reveal === cover) {
+                    cover.start(halfway = { ui.barIcons(dark = ui.c.dark) }, end = { reveal = null })
+                }
+                return true
+            }
+        })
     }
 
     // ---------------------------------------------------------------- dialogs

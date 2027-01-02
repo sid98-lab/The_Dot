@@ -25,7 +25,7 @@ No timers, no limits, no nagging notifications. The dot itself is the signal to 
 - **Pause the dot:** for 15 minutes, 1 hour, 2 hours, or until you resume.
 - **Status:** a ring when off, a green dot when on, a yellow split dot when paused.
 - **Help (?)**: steps written for the phone's brand and Android version: switching The Dot on or off, paying with UPI, and keeping it running.
-- **Light and dark:** follows the phone at first; the sun or moon button switches it. The dot and the black screen stay black.
+- **Light and dark:** follows the phone at first; the sun or moon button switches it, with a small dot that grows out of the icon and covers the page in the new theme (`ThemeReveal.kt`). The dot and the black screen stay black.
 - **Auto Dot** is in the code but hidden (`AutoDot.ENABLED = false`), kept for later.
 
 ## Privacy
@@ -45,7 +45,8 @@ Targets Android 16 (API 36), minimum Android 8.0 (API 26).
 ## Status
 
 - **1.0.0:** first release, getting ready for a Google Play closed test.
-- **1.0.1:** Help page, light theme, status dot, new pause options, 7-stop growth speed, welcome screens, Break time, About with privacy and contact sheets. Lite mode moved to its own test app ([The Dot Lite](https://github.com/sid98-lab/The-Dot-Lite)).
+- **1.0.1:** Help page, light theme, status dot, new pause options, 7-stop growth speed, welcome screens, Break time, About with privacy and contact sheets. Dot customization, Help as a FAQ.
+- **1.0.2 (versionCode 6):** the theme change grows out of the sun or moon icon as a dot; new support email. The build for the closed test. The Dot Lite is on hold.
 
 Made by SidLab. Figma: Dot & Drop.
 

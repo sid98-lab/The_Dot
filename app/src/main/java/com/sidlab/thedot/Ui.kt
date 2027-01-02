@@ -134,7 +134,13 @@ class Ui(private val activity: Activity) {
             w.statusBarColor = c.bg
             w.navigationBarColor = c.bg
         }
-        val light = !c.dark
+        barIcons(c.dark)
+    }
+
+    /** Light icons on a dark page, dark icons on a light one. */
+    fun barIcons(dark: Boolean) {
+        val w = activity.window
+        val light = !dark
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
